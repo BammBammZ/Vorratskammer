@@ -102,9 +102,8 @@
       </select>
     </div>
 
-    <!-- Antippbarer Warn-Banner -->
-    <button id="alertBanner" type="button" onclick="handleAlertBannerClick()"
-      class="hidden w-full text-left mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold active:scale-[0.99] transition"></button>
+    <!-- Einzeln antippbare Hinweis-Chips -->
+    <div id="alertBanner" class="hidden mb-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
 
     <!-- MHD-Filter -->
     <div id="mhdFilterBar" class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
@@ -281,7 +280,14 @@
           <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ Charge einlagern</button>
         </form>
 
-        <button type="button" onclick="deleteCurrentItem()" class="w-full py-2 rounded-xl bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-950 text-red-600 dark:text-red-300 text-xs font-bold">Artikel komplett löschen</button>
+        <div id="deleteItemConfirmBox" class="hidden p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-900 space-y-2">
+          <p class="text-xs font-semibold text-red-700 dark:text-red-200">Artikel wirklich komplett löschen?</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="cancelDeleteItem()" class="flex-1 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200 dark:border-slate-700">Abbrechen</button>
+            <button type="button" onclick="confirmDeleteCurrentItem()" class="flex-1 py-1.5 rounded-lg bg-red-600 text-white text-xs font-bold">Endgültig löschen</button>
+          </div>
+        </div>
+        <button id="deleteItemBtn" type="button" onclick="requestDeleteCurrentItem()" class="w-full py-2 rounded-xl bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-950 text-red-600 dark:text-red-300 text-xs font-bold">Artikel komplett löschen</button>
       </div>
     </div>
   </div>
@@ -424,8 +430,9 @@
     let currentMhdFilter = 'all';
     let currentSortMode = localStorage.getItem('vk_sort_mode') || 'mhd';
     let settings = loadSettings();
-    let lastAlertTarget = 'all';
     let currentItemId = null;
+    let editingBatchId = null;
+    let editingHouseholdCode = null;
     let pendingImageDataUrl = '';
     let scanMode = 'in';
     let mainScanner = null;
@@ -471,17 +478,42 @@
       maybeSendBrowserAlert(true);
     };
 
+    async function sendSystemNotification(title, body) {
+      if ('serviceWorker' in navigator) {
+        const reg = await navigator.serviceWorker.getRegistration();
+        if (reg && typeof reg.showNotification === 'function') {
+          await reg.showNotification(title, { body });
+          return;
+        }
+      }
+      new Notification(title, { body });
+    }
+
     window.requestSystemNotifications = async function () {
-      if (!('Notification' in window)) return showToast('Browser unterstützt keine Benachrichtigungen');
-      const perm = await Notification.requestPermission();
-      if (perm === 'granted') {
-        settings.browserNotify = true;
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-        syncSettingsUI();
-        showToast('System-Benachrichtigungen aktiv');
-        maybeSendBrowserAlert(true);
-      } else {
-        showToast('Benachrichtigungen nicht erlaubt');
+      if (!('Notification' in window)) {
+        return showToast('Push wird hier nicht unterstützt');
+      }
+      if (!window.isSecureContext) {
+        return showToast('Push braucht HTTPS oder localhost');
+      }
+      if (Notification.permission === 'denied') {
+        return showToast('In Browser-/Handy-Einstellungen blockiert');
+      }
+
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted') {
+          settings.browserNotify = true;
+          localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+          syncSettingsUI();
+          showToast('System-Benachrichtigungen aktiv');
+          await sendSystemNotification('Vorratskammer', 'Benachrichtigungen sind aktiv.');
+        } else {
+          showToast('Benachrichtigungen nicht erlaubt');
+        }
+      } catch (err) {
+        console.error('Push-Fehler:', err);
+        showToast('Push-Abfrage fehlgeschlagen');
       }
     };
 
@@ -952,40 +984,65 @@
         if (settings.lowStockWarn && isLowStock(item)) low++;
       });
 
-      const parts = [];
-      if (expired > 0) parts.push(`⛔ ${expired} abgelaufen`);
-      if (due > 0) parts.push(`⏳ ${due} bald fällig`);
-      if (low > 0) parts.push(`📉 ${low} knapp`);
+      const chips = [];
+      if (expired > 0) {
+        const active = currentMhdFilter === 'expired';
+        chips.push(`
+          <button type="button" onclick="handleAlertChipClick('expired')"
+            class="shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-semibold whitespace-nowrap active:scale-[0.98] transition ${
+              active
+                ? 'bg-red-600 border-red-600 text-white'
+                : 'bg-red-50 dark:bg-red-950/60 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
+            }">
+            ⛔ ${expired} abgelaufen
+          </button>
+        `);
+      }
+      if (due > 0) {
+        const active = currentMhdFilter === 'due';
+        chips.push(`
+          <button type="button" onclick="handleAlertChipClick('due')"
+            class="shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-semibold whitespace-nowrap active:scale-[0.98] transition ${
+              active
+                ? 'bg-amber-600 border-amber-600 text-white'
+                : 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200'
+            }">
+            ⏳ ${due} bald fällig
+          </button>
+        `);
+      }
+      if (low > 0) {
+        const active = currentMhdFilter === 'all' && currentSortMode === 'lowStock';
+        chips.push(`
+          <button type="button" onclick="handleAlertChipClick('low')"
+            class="shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-semibold whitespace-nowrap active:scale-[0.98] transition ${
+              active
+                ? 'bg-blue-600 border-blue-600 text-white'
+                : 'bg-blue-50 dark:bg-blue-950/60 border-blue-200 dark:border-blue-900 text-blue-800 dark:text-blue-200'
+            }">
+            📉 ${low} knapp
+          </button>
+        `);
+      }
 
-      if (!parts.length) {
-        lastAlertTarget = 'all';
-        banner.className = 'hidden w-full text-left mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold';
-        banner.textContent = '';
+      if (!chips.length) {
+        banner.className = 'hidden mb-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5';
+        banner.innerHTML = '';
         return;
       }
 
-      if (expired > 0) lastAlertTarget = 'expired';
-      else if (due > 0) lastAlertTarget = 'due';
-      else if (low > 0) lastAlertTarget = 'low';
-      else lastAlertTarget = 'all';
-
-      const tone = expired > 0
-        ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
-        : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200';
-
-      const hint = lastAlertTarget === 'low' ? ' · Tippen zum Sortieren' : ' · Tippen zum Filtern';
-      banner.className = `w-full text-left mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold active:scale-[0.99] transition ${tone}`;
-      banner.textContent = `Hinweise: ${parts.join(' • ')}${hint}`;
+      banner.className = 'mb-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5';
+      banner.innerHTML = chips.join('');
     }
 
-    window.handleAlertBannerClick = function () {
-      if (lastAlertTarget === 'expired') {
+    window.handleAlertChipClick = function (target) {
+      if (target === 'expired') {
         setMhdFilter('expired');
         showToast('Zeige abgelaufene Artikel');
-      } else if (lastAlertTarget === 'due') {
+      } else if (target === 'due') {
         setMhdFilter('due');
         showToast('Zeige bald fällige Artikel');
-      } else if (lastAlertTarget === 'low') {
+      } else if (target === 'low') {
         currentMhdFilter = 'all';
         setSortMode('lowStock');
         showToast('Sortiert nach Knappheit');
@@ -1021,7 +1078,7 @@
       if (!msgs.length) return;
 
       localStorage.setItem(cooldownKey, String(Date.now()));
-      new Notification('Vorratskammer', { body: msgs.join(' · ') });
+      sendSystemNotification('Vorratskammer', msgs.join(' · ')).catch(() => {});
     }
 
     function updateMhdFilterUI(baseItems) {
@@ -1267,11 +1324,15 @@
 
     window.openBatchModal = function (id) {
       currentItemId = id;
+      editingBatchId = null;
+      cancelDeleteItem();
       renderBatchModal();
       document.getElementById('batchModal').classList.remove('hidden');
     };
 
     window.closeBatchModal = function () {
+      editingBatchId = null;
+      cancelDeleteItem();
       document.getElementById('batchModal').classList.add('hidden');
     };
 
@@ -1317,9 +1378,37 @@
         list.innerHTML = '<p class="text-xs text-slate-400">Keine Chargen vorhanden.</p>';
         return;
       }
+
       list.innerHTML = item.batches.map(b => {
         const st = getMhdStatus(b.mhd, getItemWarnDays(item));
         const safeBatchId = String(b.id || '').replace(/'/g, "\\'");
+        const isEditing = editingBatchId === b.id;
+
+        if (isEditing) {
+          return `
+            <div class="bg-emerald-50/70 dark:bg-emerald-950/30 rounded-xl p-3 border border-emerald-200 dark:border-emerald-800 space-y-2">
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">MHD (TT.MM.JJJJ)</label>
+                  <input id="editBatchMhd_${escapeHtml(b.id)}" type="text" inputmode="numeric" maxlength="10"
+                    value="${escapeHtml(b.mhd || '')}" oninput="formatMhdInput(this)" placeholder="leer = ohne MHD"
+                    class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">Menge (${escapeHtml(unit)})</label>
+                  <input id="editBatchQty_${escapeHtml(b.id)}" type="number" min="0.1" step="any"
+                    value="${escapeHtml(String(b.qty ?? 1))}"
+                    class="w-full px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                </div>
+              </div>
+              <div class="flex justify-end gap-1.5">
+                <button type="button" onclick="cancelEditBatch()" class="text-xs font-semibold px-3 py-1 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Abbrechen</button>
+                <button type="button" onclick="saveEditedBatch('${safeBatchId}')" class="text-xs font-semibold px-3 py-1 rounded-lg bg-emerald-600 text-white">Speichern</button>
+              </div>
+            </div>
+          `;
+        }
+
         return `
           <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2 border border-slate-100 dark:border-slate-700">
             <div class="min-w-0">
@@ -1338,6 +1427,47 @@
       }).join('');
     }
 
+    window.editBatch = function (batchId) {
+      editingBatchId = batchId;
+      renderBatchModal();
+    };
+
+    window.cancelEditBatch = function () {
+      editingBatchId = null;
+      renderBatchModal();
+    };
+
+    window.saveEditedBatch = function (batchId) {
+      const item = items.find(i => i.id === currentItemId);
+      if (!item) return;
+      const batch = (item.batches || []).find(b => b.id === batchId);
+      if (!batch) return;
+
+      const mhdInput = document.getElementById(`editBatchMhd_${batchId}`);
+      const qtyInput = document.getElementById(`editBatchQty_${batchId}`);
+
+      const nextMhd = (mhdInput?.value || '').trim();
+      if (nextMhd && !parseGermanDate(nextMhd)) {
+        showToast('Bitte gültiges MHD (TT.MM.JJJJ) eingeben');
+        return;
+      }
+
+      const nextQty = Number(String(qtyInput?.value ?? '').replace(',', '.'));
+      if (!Number.isFinite(nextQty) || nextQty <= 0) {
+        showToast('Bitte eine Menge größer 0 eingeben');
+        return;
+      }
+
+      batch.mhd = nextMhd;
+      batch.qty = nextQty;
+      item.batches = sortBatches(item.batches);
+      editingBatchId = null;
+
+      saveData();
+      renderBatchModal();
+      showToast('Charge aktualisiert');
+    };
+
     window.addBatchToItem = function (e) {
       e.preventDefault();
       const item = items.find(i => i.id === currentItemId);
@@ -1355,49 +1485,26 @@
       renderBatchModal();
     };
 
-    window.editBatch = function (batchId) {
-      const item = items.find(i => i.id === currentItemId);
-      if (!item) return;
-      const batch = (item.batches || []).find(b => b.id === batchId);
-      if (!batch) return;
-
-      const nextMhdRaw = prompt('Neues MHD (TT.MM.JJJJ, leer für ohne MHD):', batch.mhd || '');
-      if (nextMhdRaw === null) return;
-      const nextMhd = nextMhdRaw.trim();
-
-      if (nextMhd && !parseGermanDate(nextMhd)) {
-        showToast('Bitte gültiges MHD (TT.MM.JJJJ) eingeben');
-        return;
-      }
-
-      const nextQtyRaw = prompt(`Neue Menge (${item.unit || 'Stk.'}):`, String(batch.qty ?? 1));
-      if (nextQtyRaw === null) return;
-      const nextQty = Number(String(nextQtyRaw).replace(',', '.'));
-
-      if (!Number.isFinite(nextQty) || nextQty <= 0) {
-        showToast('Bitte eine Menge größer 0 eingeben');
-        return;
-      }
-
-      batch.mhd = nextMhd;
-      batch.qty = nextQty;
-      item.batches = sortBatches(item.batches);
-
-      saveData();
-      renderBatchModal();
-      showToast('Charge aktualisiert');
-    };
-
     window.deleteBatch = function (batchId) {
       const item = items.find(i => i.id === currentItemId);
       if (!item) return;
       item.batches = item.batches.filter(b => b.id !== batchId);
+      if (editingBatchId === batchId) editingBatchId = null;
       saveData();
       renderBatchModal();
     };
 
-    window.deleteCurrentItem = function () {
-      if (!confirm('Artikel wirklich komplett löschen?')) return;
+    window.requestDeleteCurrentItem = function () {
+      document.getElementById('deleteItemConfirmBox')?.classList.remove('hidden');
+      document.getElementById('deleteItemBtn')?.classList.add('hidden');
+    };
+
+    window.cancelDeleteItem = function () {
+      document.getElementById('deleteItemConfirmBox')?.classList.add('hidden');
+      document.getElementById('deleteItemBtn')?.classList.remove('hidden');
+    };
+
+    window.confirmDeleteCurrentItem = function () {
       items = items.filter(i => i.id !== currentItemId);
       saveData();
       closeBatchModal();
@@ -1483,6 +1590,26 @@
         const safeCode = escapeHtml(entry.code);
         const safeName = escapeHtml(entry.name || '');
         const attrCode = entry.code.replace(/'/g, "\\'");
+        const isEditing = editingHouseholdCode === entry.code;
+
+        if (isEditing) {
+          return `
+            <div class="p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/30 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">${safeCode}</span>
+                ${isActive ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">Aktiv</span>' : ''}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input id="editHouseholdName_${safeCode}" type="text" value="${safeName}"
+                  placeholder="Name (leer = Code)"
+                  onkeydown="if(event.key==='Enter'){event.preventDefault();saveRenamedHousehold('${attrCode}');}else if(event.key==='Escape'){cancelRenameHousehold();}"
+                  class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+                <button type="button" onclick="saveRenamedHousehold('${attrCode}')" class="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white shrink-0">OK</button>
+                <button type="button" onclick="cancelRenameHousehold()" class="text-xs font-semibold px-2 py-1.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0">Abbrechen</button>
+              </div>
+            </div>
+          `;
+        }
 
         return `
           <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
@@ -1524,11 +1651,26 @@
     };
 
     window.renameSavedHousehold = function (code) {
+      editingHouseholdCode = String(code || '').trim().toUpperCase();
+      renderSavedHouseholds();
+      const input = document.getElementById(`editHouseholdName_${editingHouseholdCode}`);
+      input?.focus();
+      input?.select();
+    };
+
+    window.cancelRenameHousehold = function () {
+      editingHouseholdCode = null;
+      renderSavedHouseholds();
+    };
+
+    window.saveRenamedHousehold = function (code) {
       const clean = String(code || '').trim().toUpperCase();
-      const currentName = getSavedHouseholds().find(h => h.code === clean)?.name || '';
-      const nextName = prompt(`Name für ${clean} (leer lassen für Code):`, currentName);
-      if (nextName === null) return;
-      upsertHousehold(clean, nextName.trim());
+      if (!clean) return;
+      const input = document.getElementById(`editHouseholdName_${clean}`);
+      const nextName = (input?.value || '').trim();
+
+      upsertHousehold(clean, nextName);
+      editingHouseholdCode = null;
       if (clean === householdId) syncHouseholdHeaderAndInputs();
       renderSavedHouseholds();
       showToast('Haushaltsname aktualisiert');
@@ -1544,6 +1686,7 @@
     };
 
     window.openHouseholdModal = function () {
+      editingHouseholdCode = null;
       syncHouseholdHeaderAndInputs();
       renderSavedHouseholds();
       renderLocationsManager();
@@ -1553,6 +1696,7 @@
     };
 
     window.closeHouseholdModal = function () {
+      editingHouseholdCode = null;
       document.getElementById('householdModal').classList.add('hidden');
     };
 
