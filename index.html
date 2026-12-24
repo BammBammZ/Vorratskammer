@@ -37,7 +37,7 @@
   <!-- Header -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 shadow-sm">
     <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
-      <button onclick="goHome()" class="flex items-center gap-2 text-left active:opacity-70">
+      <button type="button" onclick="goHome()" class="flex items-center gap-2 text-left active:opacity-70">
         <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">⌂</span>
         <div>
           <h1 class="text-base font-bold leading-tight text-slate-900">Vorratskammer</h1>
@@ -48,7 +48,7 @@
         </div>
       </button>
 
-      <button onclick="openHouseholdModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+      <button type="button" onclick="openHouseholdModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
         <span>👨‍👩‍👧</span>
         <span id="householdBadge">Haushalt</span>
       </button>
@@ -56,28 +56,30 @@
 
     <!-- Lagerort-Filter -->
     <div class="max-w-xl mx-auto mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-      <button data-filter="Alle" onclick="setFilter('Alle')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-emerald-600 text-white">Alle</button>
-      <button data-filter="Vorratskammer" onclick="setFilter('Vorratskammer')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Vorratskammer</button>
-      <button data-filter="Keller" onclick="setFilter('Keller')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Keller</button>
-      <button data-filter="Kühlschrank" onclick="setFilter('Kühlschrank')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Kühlschrank</button>
+      <button type="button" data-filter="Alle" onclick="setFilter('Alle')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-emerald-600 text-white">Alle</button>
+      <button type="button" data-filter="Vorratskammer" onclick="setFilter('Vorratskammer')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Vorratskammer</button>
+      <button type="button" data-filter="Keller" onclick="setFilter('Keller')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Keller</button>
+      <button type="button" data-filter="Kühlschrank" onclick="setFilter('Kühlschrank')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Kühlschrank</button>
     </div>
   </header>
 
   <!-- Hauptinhalt -->
   <main class="max-w-xl mx-auto px-4 pt-4">
     <!-- Suche -->
-    <div class="relative mb-4">
+    <div class="relative mb-3">
       <input id="searchInput" type="search" oninput="renderList()" placeholder="Artikel oder Barcode suchen…"
         class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       <span class="absolute left-3.5 top-2.5 text-slate-400">🔍</span>
     </div>
 
+    <!-- MHD-Filter -->
+    <div id="mhdFilterBar" class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
+      <button type="button" data-mhd-filter="all" onclick="setMhdFilter('all')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-900 text-white">Alle (0)</button>
+      <button type="button" data-mhd-filter="due" onclick="setMhdFilter('due')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-amber-100 text-amber-800">Bald fällig (0)</button>
+      <button type="button" data-mhd-filter="expired" onclick="setMhdFilter('expired')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-red-100 text-red-700">Abgelaufen (0)</button>
+    </div>
+
     <!-- Liste -->
-    <div class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
-  <button data-mhd-filter="all" onclick="setMhdFilter('all')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-900 text-white">Alle</button>
-  <button data-mhd-filter="due" onclick="setMhdFilter('due')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-amber-100 text-amber-800">Bald fällig (≤ 7d)</button>
-  <button data-mhd-filter="expired" onclick="setMhdFilter('expired')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-red-100 text-red-700">Abgelaufen</button>
-</div>
     <div id="itemList" class="space-y-3"></div>
 
     <!-- Leerer Zustand -->
@@ -91,15 +93,15 @@
   <!-- Untere Aktionsleiste -->
   <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-2.5">
     <div class="max-w-xl mx-auto grid grid-cols-3 gap-2">
-      <button onclick="goHome()" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold">
+      <button type="button" onclick="goHome()" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold">
         <span class="text-base leading-none mb-0.5">🏠</span>
         Home
       </button>
-      <button onclick="openMainScanner()" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold shadow-sm">
+      <button type="button" onclick="openMainScanner()" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-semibold shadow-sm">
         <span class="text-base leading-none mb-0.5">📷</span>
         Scannen
       </button>
-      <button onclick="openAddItemModal()" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold shadow-sm">
+      <button type="button" onclick="openAddItemModal()" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold shadow-sm">
         <span class="text-base leading-none mb-0.5">＋</span>
         Artikel
       </button>
@@ -111,12 +113,12 @@
     <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
         <h2 class="font-bold text-sm">Barcode scannen</h2>
-        <button onclick="closeMainScanner()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeMainScanner()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
       </div>
       <div class="p-4">
         <div class="flex gap-2 mb-3">
-          <button id="scanModeIn" onclick="setScanMode('in')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">+1 Einlagern</button>
-          <button id="scanModeOut" onclick="setScanMode('out')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">−1 Entnehmen (FIFO)</button>
+          <button type="button" id="scanModeIn" onclick="setScanMode('in')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">+1 Einlagern</button>
+          <button type="button" id="scanModeOut" onclick="setScanMode('out')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">−1 Entnehmen (FIFO)</button>
         </div>
         <div id="mainReader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[220px]"></div>
         <p id="scannerHint" class="text-xs text-slate-500 text-center mt-2">Kamera auf den Barcode halten…</p>
@@ -129,7 +131,7 @@
     <div class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
       <div class="sticky top-0 bg-white flex items-center justify-between px-4 py-3 border-b border-slate-100 z-10">
         <h2 class="font-bold text-sm">Neuer Artikel</h2>
-        <button onclick="closeAddItemModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeAddItemModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
       </div>
       <form onsubmit="saveNewItem(event)" class="p-4 space-y-3">
         <div>
@@ -186,7 +188,7 @@
     </div>
   </div>
 
-  <!-- MODAL: Chargen-Verwaltung (Antippen einer Karte) -->
+  <!-- MODAL: Chargen-Verwaltung -->
   <div id="batchModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
       <div class="sticky top-0 bg-white flex items-center justify-between px-4 py-3 border-b border-slate-100">
@@ -194,7 +196,7 @@
           <h2 id="batchTitle" class="font-bold text-sm truncate">Artikel</h2>
           <p id="batchMeta" class="text-[11px] text-slate-500"></p>
         </div>
-        <button onclick="closeBatchModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeBatchModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
       </div>
       <div class="p-4 space-y-4">
         <div id="batchList" class="space-y-2"></div>
@@ -211,7 +213,7 @@
           <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ Charge einlagern</button>
         </form>
 
-        <button onclick="deleteCurrentItem()" class="w-full py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">Artikel komplett löschen</button>
+        <button type="button" onclick="deleteCurrentItem()" class="w-full py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">Artikel komplett löschen</button>
       </div>
     </div>
   </div>
@@ -221,7 +223,7 @@
     <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
       <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
         <h2 class="font-bold text-sm">Familie & Synchronisation</h2>
-        <button onclick="closeHouseholdModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeHouseholdModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
       </div>
       <div class="p-4 space-y-4">
         <div>
@@ -229,15 +231,15 @@
           <div class="flex gap-2">
             <input id="householdInput" type="text" placeholder="z. B. HAUSHALT-4829"
               class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm uppercase font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-            <button onclick="switchHousehold()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Wechseln</button>
+            <button type="button" onclick="switchHousehold()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Wechseln</button>
           </div>
           <p class="text-[11px] text-slate-500 mt-1">Alle Geräte mit demselben Code sehen und bearbeiten dieselbe Liste in Echtzeit.</p>
         </div>
 
-        <button onclick="copyInviteLink()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🔗 Einladungs-Link kopieren</button>
+        <button type="button" onclick="copyInviteLink()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🔗 Einladungs-Link kopieren</button>
 
         <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
-          <button onclick="exportJson()" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">JSON Export</button>
+          <button type="button" onclick="exportJson()" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">JSON Export</button>
           <label class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold text-center cursor-pointer">
             JSON Import
             <input type="file" accept="application/json" onchange="importJson(event)" class="hidden" />
@@ -414,18 +416,10 @@
       exp.setHours(0, 0, 0, 0);
       const days = Math.round((exp - today) / 86400000);
 
-      if (days < 0) {
-        return { level: 'expired', label: `Abgelaufen (${Math.abs(days)}d)`, days, cardClass: 'card-mhd-expired' };
-      }
-      if (days === 0) {
-        return { level: 'urgent', label: 'Heute fällig', days, cardClass: 'card-mhd-urgent' };
-      }
-      if (days <= 3) {
-        return { level: 'urgent', label: `In ${days}d`, days, cardClass: 'card-mhd-urgent' };
-      }
-      if (days <= 7) {
-        return { level: 'soon', label: `In ${days}d`, days, cardClass: 'card-mhd-soon' };
-      }
+      if (days < 0) return { level: 'expired', label: `Abgelaufen (${Math.abs(days)}d)`, days, cardClass: 'card-mhd-expired' };
+      if (days === 0) return { level: 'urgent', label: 'Heute fällig', days, cardClass: 'card-mhd-urgent' };
+      if (days <= 3) return { level: 'urgent', label: `In ${days}d`, days, cardClass: 'card-mhd-urgent' };
+      if (days <= 7) return { level: 'soon', label: `In ${days}d`, days, cardClass: 'card-mhd-soon' };
       return { level: 'ok', label: `In ${days}d`, days, cardClass: '' };
     }
 
@@ -466,22 +460,52 @@
       window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
     }
 
+    function updateMhdFilterUI(baseItems) {
+      let dueCount = 0;
+      let expiredCount = 0;
+
+      baseItems.forEach(item => {
+        const level = getMhdStatus(getNextMhd(item)).level;
+        if (level === 'expired') expiredCount++;
+        if (level === 'urgent' || level === 'soon') dueCount++;
+      });
+
+      document.querySelectorAll('#mhdFilterBar .mhd-filter-btn').forEach(btn => {
+        const mode = btn.dataset.mhdFilter;
+        const active = mode === currentMhdFilter;
+        if (mode === 'all') {
+          btn.textContent = `Alle (${baseItems.length})`;
+          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`;
+        } else if (mode === 'due') {
+          btn.textContent = `Bald fällig (${dueCount})`;
+          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-800'}`;
+        } else if (mode === 'expired') {
+          btn.textContent = `Abgelaufen (${expiredCount})`;
+          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-red-600 text-white' : 'bg-red-100 text-red-700'}`;
+        }
+      });
+    }
+
     // Rendering
     window.renderList = function () {
       const list = document.getElementById('itemList');
       const empty = document.getElementById('emptyState');
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
-     const filtered = items.filter(item => {
-  const locOk = currentFilter === 'Alle' || item.location === currentFilter;
-  const qOk = !q || item.name.toLowerCase().includes(q) || (item.barcode || '').includes(q);
-  const mhdLevel = getMhdStatus(getNextMhd(item)).level;
-  const mhdOk =
-    currentMhdFilter === 'all' ||
-    (currentMhdFilter === 'expired' && mhdLevel === 'expired') ||
-    (currentMhdFilter === 'due' && (mhdLevel === 'urgent' || mhdLevel === 'soon'));
-  return locOk && qOk && mhdOk;
-});
+      const baseFiltered = items.filter(item => {
+        const locOk = currentFilter === 'Alle' || item.location === currentFilter;
+        const qOk = !q || item.name.toLowerCase().includes(q) || (item.barcode || '').includes(q);
+        return locOk && qOk;
+      });
+
+      updateMhdFilterUI(baseFiltered);
+
+      const filtered = baseFiltered.filter(item => {
+        const level = getMhdStatus(getNextMhd(item)).level;
+        if (currentMhdFilter === 'expired') return level === 'expired';
+        if (currentMhdFilter === 'due') return level === 'urgent' || level === 'soon';
+        return true;
+      });
 
       if (!filtered.length) {
         list.innerHTML = '';
@@ -514,9 +538,9 @@
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
-              <button onclick="quickAdjust('${item.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base leading-none">−</button>
+              <button type="button" onclick="quickAdjust('${item.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base leading-none">−</button>
               <span class="w-7 text-center font-bold text-sm">${qty}</span>
-              <button onclick="quickAdjust('${item.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-base leading-none">+</button>
+              <button type="button" onclick="quickAdjust('${item.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-base leading-none">+</button>
             </div>
           </div>
         `;
@@ -537,9 +561,14 @@
       renderList();
     };
 
+    window.setMhdFilter = function (mode) {
+      currentMhdFilter = mode;
+      renderList();
+    };
+
     window.goHome = function () {
-      setMhdFilter('all');
       document.getElementById('searchInput').value = '';
+      currentMhdFilter = 'all';
       setFilter('Alle');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -681,7 +710,7 @@
               </div>
               <div class="text-[11px] text-slate-500">Menge: ${b.qty}</div>
             </div>
-            <button onclick="deleteBatch('${b.id}')" class="text-xs text-red-600 font-semibold px-2 py-1 rounded-lg hover:bg-red-50">Entfernen</button>
+            <button type="button" onclick="deleteBatch('${b.id}')" class="text-xs text-red-600 font-semibold px-2 py-1 rounded-lg hover:bg-red-50">Entfernen</button>
           </div>
         `;
       }).join('');
