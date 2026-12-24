@@ -73,6 +73,11 @@
     </div>
 
     <!-- Liste -->
+    <div class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
+  <button data-mhd-filter="all" onclick="setMhdFilter('all')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-900 text-white">Alle</button>
+  <button data-mhd-filter="due" onclick="setMhdFilter('due')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-amber-100 text-amber-800">Bald fällig (≤ 7d)</button>
+  <button data-mhd-filter="expired" onclick="setMhdFilter('expired')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-red-100 text-red-700">Abgelaufen</button>
+</div>
     <div id="itemList" class="space-y-3"></div>
 
     <!-- Leerer Zustand -->
@@ -267,6 +272,7 @@
     let unsubscribe = null;
     let items = [];
     let currentFilter = 'Alle';
+    let currentMhdFilter = 'all';
     let currentItemId = null;
     let pendingImageDataUrl = '';
     let scanMode = 'in';
@@ -466,11 +472,16 @@
       const empty = document.getElementById('emptyState');
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
-      const filtered = items.filter(item => {
-        const locOk = currentFilter === 'Alle' || item.location === currentFilter;
-        const qOk = !q || item.name.toLowerCase().includes(q) || (item.barcode || '').includes(q);
-        return locOk && qOk;
-      });
+     const filtered = items.filter(item => {
+  const locOk = currentFilter === 'Alle' || item.location === currentFilter;
+  const qOk = !q || item.name.toLowerCase().includes(q) || (item.barcode || '').includes(q);
+  const mhdLevel = getMhdStatus(getNextMhd(item)).level;
+  const mhdOk =
+    currentMhdFilter === 'all' ||
+    (currentMhdFilter === 'expired' && mhdLevel === 'expired') ||
+    (currentMhdFilter === 'due' && (mhdLevel === 'urgent' || mhdLevel === 'soon'));
+  return locOk && qOk && mhdOk;
+});
 
       if (!filtered.length) {
         list.innerHTML = '';
@@ -527,6 +538,7 @@
     };
 
     window.goHome = function () {
+      setMhdFilter('all');
       document.getElementById('searchInput').value = '';
       setFilter('Alle');
       window.scrollTo({ top: 0, behavior: 'smooth' });
