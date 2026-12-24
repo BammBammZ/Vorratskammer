@@ -30,12 +30,14 @@
     .mhd-soon    { background: #fefce8; color: #a16207; border-color: #fef08a; }
     .mhd-ok      { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
     .mhd-none    { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    .low-badge   { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
 
     .dark .mhd-expired { background: rgba(220, 38, 38, 0.2); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
     .dark .mhd-urgent  { background: rgba(234, 88, 12, 0.22); color: #fdba74; border-color: rgba(251, 146, 60, 0.35); }
     .dark .mhd-soon    { background: rgba(202, 138, 4, 0.22); color: #fde047; border-color: rgba(250, 204, 21, 0.35); }
     .dark .mhd-ok      { background: rgba(5, 150, 105, 0.22); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.35); }
     .dark .mhd-none    { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.28); }
+    .dark .low-badge   { background: rgba(37, 99, 235, 0.22); color: #93c5fd; border-color: rgba(96, 165, 250, 0.35); }
 
     .card-mhd-expired { border-left: 4px solid #dc2626 !important; }
     .card-mhd-urgent  { border-left: 4px solid #ea580c !important; }
@@ -91,6 +93,22 @@
         class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       <span class="absolute left-3.5 top-2.5 text-slate-400">🔍</span>
     </div>
+
+    <!-- Sortierung -->
+    <div class="flex items-center justify-between gap-2 mb-2.5">
+      <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Sortierung</span>
+      <select id="sortSelect" onchange="setSortMode(this.value)"
+        class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+        <option value="mhd">MHD (dringend zuerst)</option>
+        <option value="lowStock">Knappheit (wenig zuerst)</option>
+        <option value="name">Name (A–Z)</option>
+        <option value="qtyDesc">Menge (viel → wenig)</option>
+        <option value="location">Lagerort</option>
+      </select>
+    </div>
+
+    <!-- Warn-Banner -->
+    <div id="alertBanner" class="hidden mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold"></div>
 
     <!-- MHD-Filter -->
     <div id="mhdFilterBar" class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
@@ -238,11 +256,11 @@
     </div>
   </div>
 
-  <!-- MODAL: Haushalt & Teilen -->
+  <!-- MODAL: Haushalt, Einstellungen & Teilen -->
   <div id="householdModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
     <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="sticky top-0 bg-white dark:bg-slate-900 flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800 z-10">
-        <h2 class="font-bold text-sm">Familie & Synchronisation</h2>
+        <h2 class="font-bold text-sm">Familie, Warnungen & Sync</h2>
         <button type="button" onclick="closeHouseholdModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">&times;</button>
       </div>
       <div class="p-4 space-y-4">
@@ -264,7 +282,43 @@
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Gespeicherte Haushalte</label>
             <button type="button" onclick="saveCurrentHouseholdToList()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">+ Speichern / Namen übernehmen</button>
           </div>
-          <div id="savedHouseholdsList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+          <div id="savedHouseholdsList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+
+        <!-- Warnungen & Benachrichtigungen -->
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Warnungen & Benachrichtigungen</label>
+            <button type="button" onclick="requestSystemNotifications()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">System-Push aktivieren</button>
+          </div>
+
+          <label class="flex items-center justify-between gap-2 text-xs">
+            <span>MHD-Warnung (Banner & Badges)</span>
+            <input id="settingMhdWarn" type="checkbox" onchange="updateSettingsFromUI()" class="h-4 w-4 accent-emerald-600 rounded" />
+          </label>
+
+          <label class="flex items-center justify-between gap-2 text-xs">
+            <span>Knappheits-Warnung (niedriger Bestand)</span>
+            <input id="settingLowStockWarn" type="checkbox" onchange="updateSettingsFromUI()" class="h-4 w-4 accent-emerald-600 rounded" />
+          </label>
+
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <div>
+              <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">MHD-Schwelle (Tage)</label>
+              <input id="settingMhdDays" type="number" min="1" max="60" onchange="updateSettingsFromUI()"
+                class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Knapp ab Menge ≤</label>
+              <input id="settingLowStockThreshold" type="number" min="1" max="50" onchange="updateSettingsFromUI()"
+                class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs" />
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between gap-2 text-xs pt-1">
+            <span>Browser-Benachrichtigungen beim Öffnen</span>
+            <input id="settingBrowserNotify" type="checkbox" onchange="updateSettingsFromUI()" class="h-4 w-4 accent-emerald-600 rounded" />
+          </label>
         </div>
 
         <!-- Design / Dark Mode -->
@@ -310,6 +364,14 @@
     };
 
     const SAVED_HOUSEHOLDS_KEY = 'vk_saved_households';
+    const SETTINGS_KEY = 'vk_settings_v1';
+    const DEFAULT_SETTINGS = {
+      mhdWarn: true,
+      lowStockWarn: true,
+      mhdDays: 7,
+      lowStockThreshold: 1,
+      browserNotify: true
+    };
 
     let db = null;
     let auth = null;
@@ -318,11 +380,67 @@
     let items = [];
     let currentFilter = 'Alle';
     let currentMhdFilter = 'all';
+    let currentSortMode = localStorage.getItem('vk_sort_mode') || 'mhd';
+    let settings = loadSettings();
     let currentItemId = null;
     let pendingImageDataUrl = '';
     let scanMode = 'in';
     let mainScanner = null;
     let miniScanner = null;
+
+    function loadSettings() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+        return {
+          ...DEFAULT_SETTINGS,
+          ...raw,
+          mhdDays: Math.max(1, Number(raw.mhdDays ?? DEFAULT_SETTINGS.mhdDays) || DEFAULT_SETTINGS.mhdDays),
+          lowStockThreshold: Math.max(1, Number(raw.lowStockThreshold ?? DEFAULT_SETTINGS.lowStockThreshold) || DEFAULT_SETTINGS.lowStockThreshold)
+        };
+      } catch {
+        return { ...DEFAULT_SETTINGS };
+      }
+    }
+
+    function syncSettingsUI() {
+      const mhdEl = document.getElementById('settingMhdWarn');
+      const lowEl = document.getElementById('settingLowStockWarn');
+      const daysEl = document.getElementById('settingMhdDays');
+      const thrEl = document.getElementById('settingLowStockThreshold');
+      const pushEl = document.getElementById('settingBrowserNotify');
+      if (mhdEl) mhdEl.checked = !!settings.mhdWarn;
+      if (lowEl) lowEl.checked = !!settings.lowStockWarn;
+      if (daysEl) daysEl.value = String(settings.mhdDays);
+      if (thrEl) thrEl.value = String(settings.lowStockThreshold);
+      if (pushEl) pushEl.checked = !!settings.browserNotify;
+    }
+
+    window.updateSettingsFromUI = function () {
+      settings = {
+        mhdWarn: !!document.getElementById('settingMhdWarn')?.checked,
+        lowStockWarn: !!document.getElementById('settingLowStockWarn')?.checked,
+        mhdDays: Math.max(1, Number(document.getElementById('settingMhdDays')?.value) || 7),
+        lowStockThreshold: Math.max(1, Number(document.getElementById('settingLowStockThreshold')?.value) || 1),
+        browserNotify: !!document.getElementById('settingBrowserNotify')?.checked
+      };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      renderList();
+      maybeSendBrowserAlert(true);
+    };
+
+    window.requestSystemNotifications = async function () {
+      if (!('Notification' in window)) return showToast('Browser unterstützt keine Benachrichtigungen');
+      const perm = await Notification.requestPermission();
+      if (perm === 'granted') {
+        settings.browserNotify = true;
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+        syncSettingsUI();
+        showToast('System-Benachrichtigungen aktiv');
+        maybeSendBrowserAlert(true);
+      } else {
+        showToast('Benachrichtigungen nicht erlaubt');
+      }
+    };
 
     function applyTheme(mode) {
       const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -444,6 +562,7 @@
 
     function initFirebase() {
       applyTheme(localStorage.getItem('vk_theme') || 'auto');
+      syncSettingsUI();
       try {
         const app = initializeApp(FIREBASE_CONFIG);
         auth = getAuth(app);
@@ -486,6 +605,7 @@
           items = snap.data().items;
           saveLocal();
           renderList();
+          maybeSendBrowserAlert(false);
         } else if (items.length > 0) {
           saveData();
         }
@@ -550,7 +670,7 @@
       if (days < 0) return { level: 'expired', label: `Abgelaufen (${Math.abs(days)}d)`, days, cardClass: 'card-mhd-expired' };
       if (days === 0) return { level: 'urgent', label: 'Heute fällig', days, cardClass: 'card-mhd-urgent' };
       if (days <= 3) return { level: 'urgent', label: `In ${days}d`, days, cardClass: 'card-mhd-urgent' };
-      if (days <= 7) return { level: 'soon', label: `In ${days}d`, days, cardClass: 'card-mhd-soon' };
+      if (days <= settings.mhdDays) return { level: 'soon', label: `In ${days}d`, days, cardClass: 'card-mhd-soon' };
       return { level: 'ok', label: `In ${days}d`, days, cardClass: '' };
     }
 
@@ -583,6 +703,37 @@
       return (item.batches || []).reduce((s, b) => s + Number(b.qty || 0), 0);
     }
 
+    function isLowStock(item) {
+      return totalQty(item) <= settings.lowStockThreshold;
+    }
+
+    function sortItems(list) {
+      const copy = [...list];
+      if (currentSortMode === 'name') {
+        return copy.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'de'));
+      }
+      if (currentSortMode === 'qtyDesc') {
+        return copy.sort((a, b) => totalQty(b) - totalQty(a) || (a.name || '').localeCompare(b.name || '', 'de'));
+      }
+      if (currentSortMode === 'location') {
+        return copy.sort((a, b) => (a.location || '').localeCompare(b.location || '', 'de') || (a.name || '').localeCompare(b.name || '', 'de'));
+      }
+      if (currentSortMode === 'lowStock') {
+        return copy.sort((a, b) => {
+          const diff = totalQty(a) - totalQty(b);
+          if (diff !== 0) return diff;
+          return sortItemsByMhd([a, b])[0] === a ? -1 : 1;
+        });
+      }
+      return sortItemsByMhd(copy);
+    }
+
+    window.setSortMode = function (mode) {
+      currentSortMode = mode;
+      localStorage.setItem('vk_sort_mode', mode);
+      renderList();
+    };
+
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
@@ -591,14 +742,78 @@
       window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
     }
 
+    function renderAlertBanner(baseItems) {
+      const banner = document.getElementById('alertBanner');
+      if (!banner) return;
+
+      let expired = 0;
+      let due = 0;
+      let low = 0;
+
+      baseItems.forEach(item => {
+        const st = getMhdStatus(getNextMhd(item));
+        if (settings.mhdWarn) {
+          if (st.days < 0) expired++;
+          else if (st.days <= settings.mhdDays) due++;
+        }
+        if (settings.lowStockWarn && isLowStock(item)) low++;
+      });
+
+      const parts = [];
+      if (expired > 0) parts.push(`⛔ ${expired} abgelaufen`);
+      if (due > 0) parts.push(`⏳ ${due} bald fällig (≤ ${settings.mhdDays}d)`);
+      if (low > 0) parts.push(`📉 ${low} knapp (≤ ${settings.lowStockThreshold})`);
+
+      if (!parts.length) {
+        banner.className = 'hidden mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold';
+        banner.textContent = '';
+        return;
+      }
+
+      const tone = expired > 0
+        ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
+        : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200';
+
+      banner.className = `mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold ${tone}`;
+      banner.textContent = `Hinweise: ${parts.join(' • ')}`;
+    }
+
+    function maybeSendBrowserAlert(force = false) {
+      if (!settings.browserNotify || !('Notification' in window) || Notification.permission !== 'granted') return;
+      const cooldownKey = `vk_notify_ts_${householdId}`;
+      const last = Number(localStorage.getItem(cooldownKey) || 0);
+      if (!force && Date.now() - last < 12 * 60 * 60 * 1000) return;
+
+      let expired = 0;
+      let due = 0;
+      let low = 0;
+      items.forEach(item => {
+        const st = getMhdStatus(getNextMhd(item));
+        if (settings.mhdWarn) {
+          if (st.days < 0) expired++;
+          else if (st.days <= settings.mhdDays) due++;
+        }
+        if (settings.lowStockWarn && isLowStock(item)) low++;
+      });
+
+      const msgs = [];
+      if (expired) msgs.push(`${expired} abgelaufen`);
+      if (due) msgs.push(`${due} bald fällig`);
+      if (low) msgs.push(`${low} knapp`);
+      if (!msgs.length) return;
+
+      localStorage.setItem(cooldownKey, String(Date.now()));
+      new Notification('Vorratskammer', { body: msgs.join(' · ') });
+    }
+
     function updateMhdFilterUI(baseItems) {
       let dueCount = 0;
       let expiredCount = 0;
 
       baseItems.forEach(item => {
-        const level = getMhdStatus(getNextMhd(item)).level;
-        if (level === 'expired') expiredCount++;
-        if (level === 'urgent' || level === 'soon') dueCount++;
+        const st = getMhdStatus(getNextMhd(item));
+        if (st.days < 0) expiredCount++;
+        else if (st.days <= settings.mhdDays) dueCount++;
       });
 
       document.querySelectorAll('#mhdFilterBar .mhd-filter-btn').forEach(btn => {
@@ -622,18 +837,24 @@
       const empty = document.getElementById('emptyState');
       const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
 
+      const sortSelect = document.getElementById('sortSelect');
+      if (sortSelect && sortSelect.value !== currentSortMode) {
+        sortSelect.value = currentSortMode;
+      }
+
       const baseFiltered = items.filter(item => {
         const locOk = currentFilter === 'Alle' || item.location === currentFilter;
         const qOk = !q || item.name.toLowerCase().includes(q) || (item.barcode || '').includes(q);
         return locOk && qOk;
       });
 
+      renderAlertBanner(baseFiltered);
       updateMhdFilterUI(baseFiltered);
 
       const filtered = baseFiltered.filter(item => {
-        const level = getMhdStatus(getNextMhd(item)).level;
-        if (currentMhdFilter === 'expired') return level === 'expired';
-        if (currentMhdFilter === 'due') return level === 'urgent' || level === 'soon';
+        const st = getMhdStatus(getNextMhd(item));
+        if (currentMhdFilter === 'expired') return st.days < 0;
+        if (currentMhdFilter === 'due') return st.days >= 0 && st.days <= settings.mhdDays;
         return true;
       });
 
@@ -644,23 +865,31 @@
       }
       empty.classList.add('hidden');
 
-      const sortedItems = sortItemsByMhd(filtered);
+      const sortedItems = sortItems(filtered);
 
       list.innerHTML = sortedItems.map(item => {
         const qty = totalQty(item);
         const nextMhd = getNextMhd(item);
         const mhd = getMhdStatus(nextMhd);
+        const cardClass = settings.mhdWarn ? mhd.cardClass : '';
+        const lowBadge = settings.lowStockWarn && isLowStock(item)
+          ? '<span class="mhd-badge low-badge">Knapp</span>'
+          : '';
+        const mhdBadge = settings.mhdWarn
+          ? `<span class="mhd-badge mhd-${mhd.level}">${escapeHtml(mhd.label)}</span>`
+          : '';
         const imgHtml = item.image
           ? `<img src="${item.image}" alt="" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-100 dark:border-slate-700" />`
           : `<div class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-lg shrink-0">📦</div>`;
 
         return `
-          <div onclick="openBatchModal('${item.id}')" class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 ${mhd.cardClass} shadow-sm flex items-center gap-3 active:scale-[0.99] transition cursor-pointer">
+          <div onclick="openBatchModal('${item.id}')" class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 ${cardClass} shadow-sm flex items-center gap-3 active:scale-[0.99] transition cursor-pointer">
             ${imgHtml}
             <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                 <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</div>
-                <span class="mhd-badge mhd-${mhd.level}">${escapeHtml(mhd.label)}</span>
+                ${mhdBadge}
+                ${lowBadge}
               </div>
               <div class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-2 mt-0.5">
                 <span>${escapeHtml(item.location)}</span>
@@ -827,16 +1056,20 @@
       }
       list.innerHTML = item.batches.map(b => {
         const st = getMhdStatus(b.mhd);
+        const safeBatchId = String(b.id || '').replace(/'/g, "\\'");
         return `
-          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2 border border-slate-100 dark:border-slate-700">
-            <div>
-              <div class="flex items-center gap-1.5">
+          <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2 border border-slate-100 dark:border-slate-700">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-xs font-bold">${b.mhd ? escapeHtml(b.mhd) : 'Ohne MHD'}</span>
                 <span class="mhd-badge mhd-${st.level}">${escapeHtml(st.label)}</span>
               </div>
               <div class="text-[11px] text-slate-500 dark:text-slate-400">Menge: ${b.qty}</div>
             </div>
-            <button type="button" onclick="deleteBatch('${b.id}')" class="text-xs text-red-600 dark:text-red-300 font-semibold px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60">Entfernen</button>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" onclick="editBatch('${safeBatchId}')" class="text-xs text-emerald-700 dark:text-emerald-300 font-semibold px-2 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/60">Bearbeiten</button>
+              <button type="button" onclick="deleteBatch('${safeBatchId}')" class="text-xs text-red-600 dark:text-red-300 font-semibold px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60">Entfernen</button>
+            </div>
           </div>
         `;
       }).join('');
@@ -857,6 +1090,39 @@
       document.getElementById('batchQtyInput').value = '1';
       saveData();
       renderBatchModal();
+    };
+
+    window.editBatch = function (batchId) {
+      const item = items.find(i => i.id === currentItemId);
+      if (!item) return;
+      const batch = (item.batches || []).find(b => b.id === batchId);
+      if (!batch) return;
+
+      const nextMhdRaw = prompt('Neues MHD (TT.MM.JJJJ, leer für ohne MHD):', batch.mhd || '');
+      if (nextMhdRaw === null) return;
+      const nextMhd = nextMhdRaw.trim();
+
+      if (nextMhd && !parseGermanDate(nextMhd)) {
+        showToast('Bitte gültiges MHD (TT.MM.JJJJ) eingeben');
+        return;
+      }
+
+      const nextQtyRaw = prompt('Neue Menge:', String(batch.qty ?? 1));
+      if (nextQtyRaw === null) return;
+      const nextQty = Number(nextQtyRaw);
+
+      if (!Number.isFinite(nextQty) || nextQty < 1) {
+        showToast('Bitte eine Menge ab 1 eingeben');
+        return;
+      }
+
+      batch.mhd = nextMhd;
+      batch.qty = Math.floor(nextQty);
+      item.batches = sortBatches(item.batches);
+
+      saveData();
+      renderBatchModal();
+      showToast('Charge aktualisiert');
     };
 
     window.deleteBatch = function (batchId) {
@@ -1017,6 +1283,7 @@
     window.openHouseholdModal = function () {
       syncHouseholdHeaderAndInputs();
       renderSavedHouseholds();
+      syncSettingsUI();
       applyTheme(localStorage.getItem('vk_theme') || 'auto');
       document.getElementById('householdModal').classList.remove('hidden');
     };
