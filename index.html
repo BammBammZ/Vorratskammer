@@ -97,7 +97,7 @@
   <main class="max-w-xl mx-auto px-4 pt-4">
     <!-- Suche -->
     <div class="relative mb-3">
-      <input id="searchInput" type="search" oninput="renderList()" placeholder="Artikel oder Barcode suchen…"
+      <input id="searchInput" type="search" oninput="handleSearchInput()" placeholder="Artikel oder Barcode suchen…"
         class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       <span class="absolute left-3.5 top-2.5 text-slate-400">🔍</span>
     </div>
@@ -443,6 +443,7 @@
     let items = [];
     let currentFilter = 'Alle';
     let currentMhdFilter = 'all';
+    let preSearchFilterSnapshot = null;
     let currentSortMode = localStorage.getItem('vk_sort_mode') || 'mhd';
     let settings = loadSettings();
     let currentItemId = null;
@@ -1226,18 +1227,49 @@
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
+    window.handleSearchInput = function () {
+      const q = (document.getElementById('searchInput')?.value || '').trim();
+
+      if (q.length > 0) {
+        if (!preSearchFilterSnapshot) {
+          preSearchFilterSnapshot = {
+            location: currentFilter,
+            mhd: currentMhdFilter
+          };
+        }
+        currentFilter = 'Alle';
+        currentMhdFilter = 'all';
+        renderLocationFilterBar();
+      } else if (preSearchFilterSnapshot) {
+        const locs = getLocations();
+        const restoredLocation = preSearchFilterSnapshot.location;
+        currentFilter =
+          restoredLocation === 'Alle' || locs.includes(restoredLocation)
+            ? restoredLocation
+            : 'Alle';
+        currentMhdFilter = preSearchFilterSnapshot.mhd || 'all';
+        preSearchFilterSnapshot = null;
+        renderLocationFilterBar();
+      }
+
+      renderList();
+    };
+
     window.setFilter = function (f) {
+      preSearchFilterSnapshot = null;
       currentFilter = f;
       renderLocationFilterBar();
       renderList();
     };
 
     window.setMhdFilter = function (mode) {
+      preSearchFilterSnapshot = null;
       currentMhdFilter = mode;
       renderList();
     };
 
     window.goHome = function () {
+      preSearchFilterSnapshot = null;
       document.getElementById('searchInput').value = '';
       currentMhdFilter = 'all';
       currentFilter = 'Alle';
