@@ -52,6 +52,19 @@
       const meta = document.getElementById('themeColorMeta');
       if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#059669');
     })();
+
+    window.__vkPushDebug = function (msg) {
+      console.warn('[VK-Push]', msg);
+      const statusEl = document.getElementById('pushStatusMsg');
+      if (statusEl) statusEl.textContent = msg;
+      const toast = document.getElementById('toast');
+      if (toast) {
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(window._toastTimer);
+        window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
+      }
+    };
   </script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen pb-24 font-sans transition-colors">
@@ -105,11 +118,12 @@
     <!-- Einzeln antippbare Hinweis-Chips -->
     <div id="alertBanner" class="hidden mb-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
 
-    <!-- MHD-Filter -->
+    <!-- Filter-Reiter (MHD & Knapp) -->
     <div id="mhdFilterBar" class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
       <button type="button" data-mhd-filter="all" onclick="setMhdFilter('all')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-900 dark:bg-emerald-600 text-white">Alle (0)</button>
       <button type="button" data-mhd-filter="due" onclick="setMhdFilter('due')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">Bald fällig (0)</button>
       <button type="button" data-mhd-filter="expired" onclick="setMhdFilter('expired')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300">Abgelaufen (0)</button>
+      <button type="button" data-mhd-filter="low" onclick="setMhdFilter('low')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300">Knapp (0)</button>
     </div>
 
     <!-- Liste -->
@@ -334,10 +348,11 @@
 
         <!-- Warnungen & Benachrichtigungen -->
         <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-          <div class="flex items-center justify-between">
+          <div class="flex items-center justify-between gap-2">
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Warnungen & Benachrichtigungen</label>
-            <button type="button" onclick="requestSystemNotifications()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">System-Push aktivieren</button>
+            <button id="btnRequestPush" type="button" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline touch-manipulation">System-Push aktivieren</button>
           </div>
+          <p id="pushStatusMsg" class="text-[11px] text-slate-400 dark:text-slate-500"></p>
 
           <label class="flex items-center justify-between gap-2 text-xs">
             <span>MHD-Warnung (Banner & Badges)</span>
@@ -480,24 +495,27 @@
 
     async function sendSystemNotification(title, body) {
       if ('serviceWorker' in navigator) {
-        const reg = await navigator.serviceWorker.getRegistration();
+        const reg = await navigator.serviceWorker.ready.catch(() => null);
         if (reg && typeof reg.showNotification === 'function') {
           await reg.showNotification(title, { body });
           return;
         }
       }
-      new Notification(title, { body });
+      if (typeof Notification === 'function') {
+        new Notification(title, { body });
+      }
     }
 
     window.requestSystemNotifications = async function () {
+      window.__vkPushDebug?.('Prüfe Push-Unterstützung…');
       if (!('Notification' in window)) {
-        return showToast('Push wird hier nicht unterstützt');
+        return window.__vkPushDebug?.('Push wird hier nicht unterstützt');
       }
       if (!window.isSecureContext) {
-        return showToast('Push braucht HTTPS oder localhost');
+        return window.__vkPushDebug?.('Push braucht HTTPS oder localhost');
       }
       if (Notification.permission === 'denied') {
-        return showToast('In Browser-/Handy-Einstellungen blockiert');
+        return window.__vkPushDebug?.('In Browser-/Handy-Einstellungen blockiert');
       }
 
       try {
@@ -506,16 +524,29 @@
           settings.browserNotify = true;
           localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
           syncSettingsUI();
-          showToast('System-Benachrichtigungen aktiv');
+          window.__vkPushDebug?.('System-Benachrichtigungen aktiv');
           await sendSystemNotification('Vorratskammer', 'Benachrichtigungen sind aktiv.');
         } else {
-          showToast('Benachrichtigungen nicht erlaubt');
+          window.__vkPushDebug?.('Benachrichtigungen nicht erlaubt');
         }
       } catch (err) {
         console.error('Push-Fehler:', err);
-        showToast('Push-Abfrage fehlgeschlagen');
+        window.__vkPushDebug?.('Push-Abfrage fehlgeschlagen');
       }
     };
+
+    function bindPushButton() {
+      const btn = document.getElementById('btnRequestPush');
+      if (!btn || btn.dataset.bound) return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.requestSystemNotifications();
+      });
+    }
+    bindPushButton();
+    document.addEventListener('DOMContentLoaded', bindPushButton);
 
     function applyTheme(mode) {
       const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -849,7 +880,6 @@
       }
     }
 
-    // MHD Helfer (TT.MM.JJJJ)
     window.formatMhdInput = function (input) {
       let v = input.value.replace(/\D/g, '').slice(0, 8);
       if (v.length >= 5) v = `${v.slice(0, 2)}.${v.slice(2, 4)}.${v.slice(4)}`;
@@ -1012,7 +1042,7 @@
         `);
       }
       if (low > 0) {
-        const active = currentMhdFilter === 'all' && currentSortMode === 'lowStock';
+        const active = currentMhdFilter === 'low';
         chips.push(`
           <button type="button" onclick="handleAlertChipClick('low')"
             class="shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-semibold whitespace-nowrap active:scale-[0.98] transition ${
@@ -1043,9 +1073,8 @@
         setMhdFilter('due');
         showToast('Zeige bald fällige Artikel');
       } else if (target === 'low') {
-        currentMhdFilter = 'all';
-        setSortMode('lowStock');
-        showToast('Sortiert nach Knappheit');
+        setMhdFilter('low');
+        showToast('Zeige knappe Artikel');
       } else {
         goHome();
       }
@@ -1084,12 +1113,16 @@
     function updateMhdFilterUI(baseItems) {
       let dueCount = 0;
       let expiredCount = 0;
+      let lowCount = 0;
 
       baseItems.forEach(item => {
         const st = getItemMhdStatus(item);
         const warnDays = getItemWarnDays(item);
-        if (st.days < 0) expiredCount++;
-        else if (st.days <= warnDays) dueCount++;
+        if (settings.mhdWarn) {
+          if (st.days < 0) expiredCount++;
+          else if (st.days <= warnDays) dueCount++;
+        }
+        if (settings.lowStockWarn && isLowStock(item)) lowCount++;
       });
 
       document.querySelectorAll('#mhdFilterBar .mhd-filter-btn').forEach(btn => {
@@ -1104,6 +1137,9 @@
         } else if (mode === 'expired') {
           btn.textContent = `Abgelaufen (${expiredCount})`;
           btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-red-600 text-white' : 'bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300'}`;
+        } else if (mode === 'low') {
+          btn.textContent = `Knapp (${lowCount})`;
+          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-blue-600 text-white' : 'bg-blue-100 dark:bg-blue-950/70 text-blue-800 dark:text-blue-300'}`;
         }
       });
     }
@@ -1132,6 +1168,7 @@
         const warnDays = getItemWarnDays(item);
         if (currentMhdFilter === 'expired') return st.days < 0;
         if (currentMhdFilter === 'due') return st.days >= 0 && st.days <= warnDays;
+        if (currentMhdFilter === 'low') return settings.lowStockWarn && isLowStock(item);
         return true;
       });
 
@@ -1577,7 +1614,6 @@
       document.getElementById('miniReaderWrap').classList.add('hidden');
     }
 
-    // Haushalte verwalten
     function renderSavedHouseholds() {
       const wrap = document.getElementById('savedHouseholdsList');
       if (!wrap) return;
@@ -1687,11 +1723,14 @@
 
     window.openHouseholdModal = function () {
       editingHouseholdCode = null;
+      const statusEl = document.getElementById('pushStatusMsg');
+      if (statusEl) statusEl.textContent = '';
       syncHouseholdHeaderAndInputs();
       renderSavedHouseholds();
       renderLocationsManager();
       syncSettingsUI();
       applyTheme(localStorage.getItem('vk_theme') || 'auto');
+      bindPushButton();
       document.getElementById('householdModal').classList.remove('hidden');
     };
 
