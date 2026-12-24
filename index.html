@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vorratskammer – Mein Lager</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- html5-qrcode für Kamera-Barcode-Scan -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: none;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        #reader video, #modal-reader video {
+            border-radius: 0.75rem;
+            object-fit: cover;
+            width: 100% !important;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- TOP HEADER mit prominenter Home-Taste, Haushalts-Button & Scan-Button -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between gap-2">
+        <button type="button" onclick="navigate('home')" class="flex items-center gap-2.5 text-left focus:outline-none group min-w-0" aria-label="Home – Zur Übersicht">
+            <div class="w-10 h-10 rounded-xl bg-emerald-600 group-hover:bg-emerald-700 text-white flex items-center justify-center shadow-sm transition shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <h1 class="text-base font-bold leading-tight text-slate-900 truncate">Vorratskammer</h1>
+                <p id="header-subtitle" class="text-[11px] text-slate-500 font-medium truncate">Übersicht &amp; MHD</p>
+            </div>
+        </button>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button type="button" onclick="openHouseholdModal()" class="text-[11px] sm:text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2.5 py-2.5 rounded-xl transition flex items-center gap-1.5 max-w-[135px]" title="Haushalt & Teilen">
+                <span id="sync-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                <span id="header-household-code" class="truncate">FAMILIE-01</span>
+            </button>
+            <button type="button" onclick="openAddModal()" class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-2.5 rounded-xl transition flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                <span class="hidden sm:inline">Neu</span>
+            </button>
+            <button type="button" onclick="navigate('scanner')" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2.5 rounded-xl shadow-sm transition flex items-center gap-1.5 active:scale-95">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                </svg>
+                Scannen
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 w-full max-w-2xl mx-auto pb-28">
+
+        <!-- VIEW 1: HOME / BESTANDSLISTE -->
+        <section id="view-home" class="block">
+            <!-- Live Suchleiste -->
+            <div class="px-4 pt-4 pb-2">
+                <div class="relative">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input type="text" id="search-input" oninput="renderInventory()" placeholder="Nach Artikelname oder Barcode suchen..." class="w-full pl-11 pr-4 py-3 bg-white border border-slate-200 rounded-2xl text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500 transition">
+                </div>
+            </div>
+
+            <!-- Lagerort Filter-Tabs -->
+            <div class="px-4 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar" id="location-filters">
+                <button type="button" data-loc="Alle" onclick="setFilter('Alle')" class="filter-chip shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition shadow-sm bg-slate-900 text-white">Alle</button>
+                <button type="button" data-loc="Vorratskammer" onclick="setFilter('Vorratskammer')" class="filter-chip shrink-0 px-4 py-2 rounded-full text-sm font-medium transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">Vorratskammer</button>
+                <button type="button" data-loc="Keller" onclick="setFilter('Keller')" class="filter-chip shrink-0 px-4 py-2 rounded-full text-sm font-medium transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">Keller</button>
+                <button type="button" data-loc="Kühlschrank" onclick="setFilter('Kühlschrank')" class="filter-chip shrink-0 px-4 py-2 rounded-full text-sm font-medium transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-50">Kühlschrank</button>
+            </div>
+
+            <!-- Status / Ampel Zusammenfassung -->
+            <div class="px-4 py-2 grid grid-cols-3 gap-2">
+                <div class="bg-white border border-slate-200 rounded-2xl p-3 flex flex-col items-center justify-center shadow-sm">
+                    <span id="stat-total" class="text-xl font-bold text-slate-900">0</span>
+                    <span class="text-[11px] font-medium text-slate-500 uppercase tracking-wide">Stück gesamt</span>
+                </div>
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex flex-col items-center justify-center shadow-sm">
+                    <span id="stat-soon" class="text-xl font-bold text-amber-700">0</span>
+                    <span class="text-[11px] font-medium text-amber-700 uppercase tracking-wide">≤ 14 Tage</span>
+                </div>
+                <div class="bg-rose-50 border border-rose-200 rounded-2xl p-3 flex flex-col items-center justify-center shadow-sm">
+                    <span id="stat-expired" class="text-xl font-bold text-rose-700">0</span>
+                    <span class="text-[11px] font-medium text-rose-700 uppercase tracking-wide">Abgelaufen</span>
+                </div>
+            </div>
+
+            <!-- Artikel Liste -->
+            <div id="inventory-list" class="px-4 pt-2 space-y-3">
+                <!-- Dynamisch gerenderte Artikel-Karten -->
+            </div>
+
+            <!-- Leerer Zustand -->
+            <div id="empty-state" class="hidden px-6 py-12 text-center">
+                <div class="w-16 h-16 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                    </svg>
+                </div>
+                <h3 class="text-base font-semibold text-slate-800">Keine Artikel gefunden</h3>
+                <p class="text-sm text-slate-500 mt-1">Scanne einen Barcode oder füge manuell einen neuen Artikel hinzu.</p>
+                <button type="button" onclick="navigate('scanner')" class="mt-4 px-5 py-2.5 bg-emerald-600 text-white text-sm font-semibold rounded-xl shadow-sm hover:bg-emerald-700 transition">Jetzt scannen</button>
+            </div>
+        </section>
+
+        <!-- VIEW 2: BARCODE SCANNER -->
+        <section id="view-scanner" class="hidden px-4 pt-4 space-y-4">
+            <!-- Großer Modus Umschalter -->
+            <div class="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-2 gap-1.5">
+                <button type="button" id="mode-in-btn" onclick="setScanMode('in')" class="py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition bg-emerald-600 text-white shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                    </svg>
+                    Einlagern (+1)
+                </button>
+                <button type="button" id="mode-out-btn" onclick="setScanMode('out')" class="py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition text-slate-600 hover:bg-slate-50">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
+                    </svg>
+                    Entnehmen (−1)
+                </button>
+            </div>
+
+            <!-- Modus Hinweis -->
+            <div id="scan-mode-hint" class="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm flex items-center gap-3">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span>
+                <span><strong>Einlagern-Modus aktiv:</strong> Scanne einen Artikel, um den Bestand um 1 zu erhöhen oder ein neues Produkt anzulegen.</span>
+            </div>
+
+            <!-- Kamera-Bereich -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-slate-800">Kamera-Scanner</h2>
+                    <button type="button" id="toggle-camera-btn" onclick="toggleCamera()" class="text-xs font-semibold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                        Kamera starten
+                    </button>
+                </div>
+                <div id="reader" class="w-full overflow-hidden rounded-xl bg-slate-900/5 min-h-[180px] flex items-center justify-center text-center">
+                    <div id="camera-placeholder" class="p-6 text-slate-500 text-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 mx-auto mb-2 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        Tippe auf „Kamera starten“, um einen Barcode zu scannen.
+                    </div>
+                </div>
+                <p id="camera-error" class="hidden text-xs text-rose-600 bg-rose-50 p-2.5 rounded-xl border border-rose-100"></p>
+            </div>
+
+            <!-- Manuelle Barcode Eingabe & Test-Simulation -->
+            <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                <h2 class="text-sm font-bold text-slate-800">Manuelle Eingabe / Desktop-Test</h2>
+                <form onsubmit="handleManualBarcode(event)" class="flex gap-2">
+                    <input type="text" id="manual-barcode-input" inputmode="numeric" placeholder="Barcode z. B. 8076800195057" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                    <button type="submit" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition">Prüfen</button>
+                </form>
+                <div class="pt-1">
+                    <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide mb-2">Schnelltest mit Beispiel-Barcodes:</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="processBarcode('8076800195057')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium transition">Spaghetti (Vorratsk.)</button>
+                        <button type="button" onclick="processBarcode('4008400404127')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium transition">Alpenmilch (Kühlschrank)</button>
+                        <button type="button" onclick="processBarcode('4001686301500')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 px-3 py-1.5 rounded-lg font-medium transition">Passierte Tomaten (Keller)</button>
+                        <button type="button" onclick="processBarcode('4006040055617')" class="text-xs bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg font-medium transition">Neuer Artikel (API-Test)</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- FIXED BOTTOM NAVIGATION -->
+    <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200">
+        <div class="max-w-2xl mx-auto px-4 h-16 grid grid-cols-3 items-center">
+            <button type="button" id="nav-home" onclick="navigate('home')" class="flex flex-col items-center justify-center gap-1 py-1 text-emerald-600 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                </svg>
+                <span class="text-[11px] font-bold">Home</span>
+            </button>
+
+            <div class="flex justify-center">
+                <button type="button" id="nav-scanner" onclick="navigate('scanner')" class="flex flex-col items-center justify-center -mt-5 w-16 h-16 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/30 transition active:scale-95" aria-label="Barcode scannen">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                    </svg>
+                </button>
+            </div>
+
+            <button type="button" id="nav-add" onclick="openAddModal()" class="flex flex-col items-center justify-center gap-1 py-1 text-slate-500 hover:text-slate-800 transition">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="text-[11px] font-semibold">+ Artikel</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL: ARTIKEL HINZUFÜGEN / EINLAGERN / BEARBEITEN -->
+    <div id="item-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div class="flex items-center justify-between mb-4">
+                <h2 id="modal-title" class="text-lg font-bold text-slate-900">Artikel hinzufügen</h2>
+                <button type="button" onclick="closeItemModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600" aria-label="Schließen">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Open Food Facts Status-Hinweis -->
+            <div id="api-status" class="hidden mb-3 px-3 py-2 rounded-xl text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100"></div>
+            <!-- Inline Fehlermeldung für MHD-Validierung -->
+            <div id="form-error" class="hidden mb-3 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"></div>
+
+            <form id="item-form" onsubmit="saveItemForm(event)" class="space-y-4">
+                <input type="hidden" id="form-mode" value="add">
+                <input type="hidden" id="form-item-id" value="">
+
+                <!-- Produktname -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Produktname *</label>
+                    <input type="text" id="form-name" required placeholder="z. B. Barilla Spaghetti No. 5" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                </div>
+
+                <!-- Barcode (mit integriertem Mini-Scanner) & Lagerort -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Barcode (optional)</label>
+                        <div class="flex gap-1.5">
+                            <input type="text" id="form-barcode" inputmode="numeric" placeholder="z. B. 807680..." class="flex-1 min-w-0 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                            <button type="button" id="modal-scan-btn" onclick="toggleModalScanner()" class="px-3 rounded-xl bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-700 border border-slate-200 transition flex items-center justify-center shrink-0" title="Barcode scannen" aria-label="Barcode im Dialog scannen">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Lagerort *</label>
+                        <select id="form-location" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                            <option value="Vorratskammer">Vorratskammer</option>
+                            <option value="Keller">Keller</option>
+                            <option value="Kühlschrank">Kühlschrank</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Inline Mini-Scanner Container im Dialog -->
+                <div id="modal-scanner-box" class="hidden bg-slate-900/5 border border-slate-200 rounded-2xl p-2.5 space-y-2">
+                    <div class="flex items-center justify-between px-1">
+                        <span class="text-xs font-semibold text-slate-700">Barcode vor die Kamera halten…</span>
+                        <button type="button" onclick="stopModalScanner()" class="text-xs font-semibold text-rose-600 hover:underline">Schließen</button>
+                    </div>
+                    <div id="modal-reader" class="w-full overflow-hidden rounded-xl bg-black/10 min-h-[140px]"></div>
+                    <p id="modal-camera-error" class="hidden text-xs text-rose-600 px-1"></p>
+                </div>
+
+                <!-- MANUELLES MHD & Menge (nur bei Neu / Einlagern sichtbar, KEIN Kalender) -->
+                <div id="batch-fields" class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">MHD (TT.MM.JJJJ) *</label>
+                        <input type="text" id="form-mhd" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" oninput="autoFormatDateInput(this)" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium tracking-wide focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Menge *</label>
+                        <input type="number" id="form-qty" min="1" value="1" required class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Chargen / MHD bearbeiten (nur im Bearbeiten-Modus sichtbar) -->
+                <div id="edit-batches-section" class="hidden space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide">Chargen &amp; MHD (TT.MM.JJJJ)</label>
+                        <button type="button" onclick="addBatchRowInEdit()" class="text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1 rounded-lg transition">+ Charge</button>
+                    </div>
+                    <div id="edit-batches-list" class="space-y-2 max-h-52 overflow-y-auto pr-1">
+                        <!-- Dynamische Zeilen für jede Charge -->
+                    </div>
+                    <p class="text-[11px] text-slate-500">Gleiche Daten werden beim Speichern zusammengeführt und nach FIFO (ältestes MHD zuerst) sortiert.</p>
+                </div>
+
+                <!-- Optionales Foto -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide mb-1">Eigenes Foto (optional)</label>
+                    <div class="flex items-center gap-3">
+                        <div id="image-preview-box" class="w-16 h-16 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center overflow-hidden shrink-0">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </div>
+                        <div class="flex-1 space-y-1.5">
+                            <input type="file" id="form-image-input" accept="image/*" onchange="handleImageUpload(event)" class="block w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer">
+                            <button type="button" id="remove-image-btn" onclick="clearUploadedImage()" class="hidden text-xs text-rose-600 font-medium hover:underline">Foto entfernen</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Aktionen -->
+                <div class="pt-2 flex gap-2">
+                    <button type="button" id="delete-item-btn" onclick="deleteCurrentItem()" class="hidden px-4 py-3 bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-semibold rounded-xl transition">Löschen</button>
+                    <button type="submit" class="flex-1 py-3 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-sm transition">Speichern</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: HAUSHALT & TEILEN -->
+    <div id="household-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-slate-900">Gemeinsamer Haushalt</h2>
+                    <p id="sync-status-text" class="text-xs text-slate-500">Lokal-Modus (pro Haushalt getrennt)</p>
+                </div>
+                <button type="button" onclick="closeHouseholdModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600" aria-label="Schließen">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Haushalts-Code wechseln -->
+            <div class="space-y-2">
+                <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wide">Haushalts-Code</label>
+                <div class="flex gap-2">
+                    <input type="text" id="household-code-input" oninput="this.value = normalizeHouseholdCode(this.value)" placeholder="z. B. FAMILIE-01" class="flex-1 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold tracking-wider uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500">
+                    <button type="button" onclick="switchHouseholdFromInput()" class="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold rounded-xl transition">Wechseln</button>
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button type="button" onclick="generateNewHouseholdCode()" class="text-xs font-semibold text-emerald-700 hover:underline">Neuen Code generieren</button>
+                    <button type="button" onclick="copyHouseholdCode()" class="text-xs font-semibold text-slate-600 hover:underline">Code kopieren</button>
+                </div>
+            </div>
+
+            <!-- Einladungs-Link -->
+            <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-700 uppercase tracking-wide">Einladungs-Link</span>
+                    <button type="button" id="copy-invite-btn" onclick="copyInviteLink()" class="text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg transition">Link kopieren</button>
+                </div>
+                <input type="text" id="invite-link-output" readonly class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-600 font-mono">
+                <div id="invite-sandbox-warning" class="hidden text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5 leading-relaxed">
+                    <strong>Hinweis zur Vorschau / Sandbox:</strong> Diese App läuft aktuell nicht über eine reguläre HTTP/HTTPS-Adresse (z. B. Sandbox-Iframe, <code>blob:</code>, <code>file:</code> oder <code>about:srcdoc</code>). Einladungs-Links funktionieren für andere Geräte erst nach dem Hosten auf einer HTTPS-URL (z. B. GitHub Pages, Netlify, Vercel). Nutze bis dahin den <strong>Haushalts-Code</strong> oder den <strong>JSON Export/Import</strong>.
+                </div>
+            </div>
+
+            <!-- JSON Export / Import -->
+            <div class="border-t border-slate-200 pt-4 space-y-2">
+                <span class="block text-xs font-semibold text-slate-600 uppercase tracking-wide">Datenaustausch (JSON)</span>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="exportInventoryJson()" class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition">JSON Exportieren</button>
+                    <label class="py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition text-center cursor-pointer">
+                        JSON Importieren
+                        <input type="file" id="import-json-input" accept="application/json,.json" onchange="importInventoryJson(event)" class="hidden">
+                    </label>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[90%] bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between gap-3 text-sm font-medium transition-all">
+        <span id="toast-message">Nachricht</span>
+        <button type="button" id="toast-undo-btn" class="hidden text-emerald-400 font-bold hover:underline shrink-0">Rückgängig</button>
+    </div>
+
+    <!-- Optionaler Firestore Echtzeit-Sync (Modul mit sauberem Fallback auf localStorage) -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Optional: Eigene Firebase-Config eintragen, um Firestore-Echtzeit-Sync zu aktivieren.
+        // Falls nicht gesetzt, läuft die App automatisch im lokalen Haushalts-Modus weiter.
+        const EXTERNAL_FIREBASE_CONFIG = null;
+
+        let db = null;
+        let currentUnsubscribe = null;
+        let activeHouseholdCode = null;
+        let isApplyingRemoteSnapshot = false;
+
+        function getAppId() {
+            return typeof __app_id !== 'undefined' && __app_id ? __app_id : 'vorratskammer-app';
+        }
+
+        function getHouseholdDocRef(code) {
+            if (!db) return null;
+            return doc(db, 'artifacts', getAppId(), 'public', 'data', 'households', code);
+        }
+
+        function updateSyncIndicator(connected, label) {
+            const dot = document.getElementById('sync-dot');
+            const text = document.getElementById('sync-status-text');
+            if (dot) {
+                dot.className = connected
+                    ? 'w-2 h-2 rounded-full bg-emerald-500 shrink-0'
+                    : 'w-2 h-2 rounded-full bg-slate-400 shrink-0';
+            }
+            if (text) {
+                text.textContent = label || (connected ? 'Firestore Echtzeit-Sync aktiv' : 'Lokal-Modus (pro Haushalt getrennt)');
+            }
+        }
+
+        async function initFirestoreIfConfigured() {
+            try {
+                let config = EXTERNAL_FIREBASE_CONFIG;
+                if (!config && typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    config = JSON.parse(__firebase_config);
+                }
+                if (!config || !config.apiKey || !config.projectId) {
+                    updateSyncIndicator(false, 'Lokal-Modus (pro Haushalt getrennt)');
+                    return;
+                }
+
+                const app = initializeApp(config);
+                const auth = getAuth(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                db = getFirestore(app);
+                updateSyncIndicator(true, 'Firestore Echtzeit-Sync aktiv');
+
+                if (activeHouseholdCode) {
+                    subscribeHousehold(activeHouseholdCode);
+                }
+            } catch (err) {
+                console.warn('Firestore nicht aktiv, nutze lokalen Speicher:', err);
+                db = null;
+                updateSyncIndicator(false, 'Lokal-Modus (Fallback aktiv)');
+            }
+        }
+
+        function subscribeHousehold(code) {
+            if (currentUnsubscribe) {
+                currentUnsubscribe();
+                currentUnsubscribe = null;
+            }
+            if (!db || !code) return;
+
+            const ref = getHouseholdDocRef(code);
+            currentUnsubscribe = onSnapshot(
+                ref,
+                (snap) => {
+                    if (!snap.exists()) return;
+                    const data = snap.data();
+                    if (!Array.isArray(data.items)) return;
+                    isApplyingRemoteSnapshot = true;
+                    window.applyRemoteInventory(code, data.items);
+                    isApplyingRemoteSnapshot = false;
+                },
+                (err) => {
+                    console.warn('Firestore Snapshot-Fehler:', err);
+                    updateSyncIndicator(false, 'Lokal-Modus (Sync-Fehler)');
+                }
+            );
+        }
+
+        window.syncHouseholdBridge = {
+            onHouseholdChanged(code) {
+                activeHouseholdCode = code;
+                if (db) {
+                    subscribeHousehold(code);
+                }
+            },
+            async pushInventory(code, items) {
+                if (!db || !code || isApplyingRemoteSnapshot) return;
+                try {
+                    const ref = getHouseholdDocRef(code);
+                    await setDoc(ref, {
+                        code,
+                        items,
+                        updatedAt: Date.now()
+                    }, { merge: true });
+                } catch (err) {
+                    console.warn('Firestore Push fehlgeschlagen:', err);
+                }
+            }
+        };
+
+        initFirestoreIfConfigured();
+    </script>
+
+    <script>
+        // ==========================================
+        // DATEN, HAUSHALT & INITIALISIERUNG
+        // ==========================================
+        const HOUSEHOLD_STORAGE_KEY = 'vorratskammer_active_household_v1';
+        const STORAGE_PREFIX = 'vorratskammer_data_v4_';
+        const DEFAULT_HOUSEHOLD = 'FAMILIE-01';
+
+        let currentHousehold = DEFAULT_HOUSEHOLD;
+        let inventory = [];
+        let currentFilter = 'Alle';
+        let scanMode = 'in'; // 'in' | 'out'
+
+        let html5QrCode = null;
+        let isCameraRunning = false;
+
+        let modalQrCode = null;
+        let isModalCameraRunning = false;
+
+        let lastScanTime = 0;
+        let tempImageDataUrl = null;
+        let editBatchesTemp = []; // [{ mhdDisplay: 'TT.MM.JJJJ', qty: 1 }]
+        let undoCallback = null;
+        let toastTimeout = null;
+
+        /**
+         * Normalisiert einen Haushalts-Code auf Großbuchstaben, Zahlen und Bindestriche.
+         */
+        function normalizeHouseholdCode(raw) {
+            const cleaned = String(raw || '')
+                .toUpperCase()
+                .replace(/[^A-Z0-9-]/g, '-')
+                .replace(/-+/g, '-')
+                .replace(/^-|-$/g, '')
+                .slice(0, 24);
+            return cleaned || DEFAULT_HOUSEHOLD;
+        }
+
+        /**
+         * Liest ?haushalt= ODER #haushalt= aus der aktuellen URL aus.
+         */
+        function readHouseholdFromUrl() {
+            try {
+                const params = new URLSearchParams(window.location.search || '');
+                const fromQuery = params.get('haushalt');
+                if (fromQuery && fromQuery.trim()) {
+                    return normalizeHouseholdCode(fromQuery);
+                }
+            } catch (e) {}
+
+            try {
+                const hash = String(window.location.hash || '').replace(/^#/, '');
+                if (hash) {
+                    const hashParams = new URLSearchParams(hash);
+                    const fromHash = hashParams.get('haushalt');
+                    if (fromHash && fromHash.trim()) {
+                        return normalizeHouseholdCode(fromHash);
+                    }
+                    const match = /(?:^|&)haushalt=([^&]+)/i.exec(hash);
+                    if (match && match[1]) {
+                        return normalizeHouseholdCode(decodeURIComponent(match[1]));
+                    }
+                }
+            } catch (e) {}
+
+            return null;
+        }
+
+        function isStandardHttpContext() {
+            const proto = window.location.protocol;
+            const href = String(window.location.href || '');
+            return (proto === 'http:' || proto === 'https:') && !href.startsWith('about:srcdoc');
+        }
+
+        function buildInviteLink(code) {
+            const normalized = normalizeHouseholdCode(code);
+            if (isStandardHttpContext()) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('haushalt', normalized);
+                return url.toString();
+            }
+            return `https://beispiel.de/vorratskammer.html?haushalt=${encodeURIComponent(normalized)}`;
+        }
+
+        function updateHouseholdHeader() {
+            const el = document.getElementById('header-household-code');
+            if (el) el.textContent = currentHousehold;
+        }
+
+        function setActiveHousehold(code, options = {}) {
+            const normalized = normalizeHouseholdCode(code);
+            currentHousehold = normalized;
+            try {
+                localStorage.setItem(HOUSEHOLD_STORAGE_KEY, normalized);
+            } catch (e) {}
+
+            if (options.updateUrl && isStandardHttpContext()) {
+                try {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('haushalt', normalized);
+                    window.history.replaceState({}, '', url.toString());
+                } catch (e) {}
+            }
+
+            updateHouseholdHeader();
+            loadDataForHousehold(normalized);
+            renderInventory();
+
+            if (window.syncHouseholdBridge && typeof window.syncHouseholdBridge.onHouseholdChanged === 'function') {
+                window.syncHouseholdBridge.onHouseholdChanged(normalized);
+            }
+        }
+
+        // ==========================================
+        // DATUMS-HELPER (MANUELLE EINGABE TT.MM.JJJJ <-> ISO YYYY-MM-DD)
+        // ==========================================
+        function getRelativeIsoDate(daysOffset) {
+            const d = new Date();
+            d.setDate(d.getDate() + daysOffset);
+            return d.toISOString().split('T')[0];
+        }
+
+        function isoToDisplayDate(isoStr) {
+            if (!isoStr || typeof isoStr !== 'string') return '';
+            const parts = isoStr.split('-');
+            if (parts.length !== 3) return isoStr;
+            return `${parts[2]}.${parts[1]}.${parts[0]}`;
+        }
+
+        function autoFormatDateInput(inputEl) {
+            const digits = inputEl.value.replace(/\D/g, '').slice(0, 8);
+            let formatted = digits;
+            if (digits.length > 4) {
+                formatted = `${digits.slice(0, 2)}.${digits.slice(2, 4)}.${digits.slice(4)}`;
+            } else if (digits.length > 2) {
+                formatted = `${digits.slice(0, 2)}.${digits.slice(2)}`;
+            }
+            inputEl.value = formatted;
+        }
+
+        function parseGermanDateToIso(displayStr) {
+            if (!displayStr || typeof displayStr !== 'string') return null;
+            const trimmed = displayStr.trim();
+            const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(trimmed);
+            if (!match) return null;
+
+            const day = parseInt(match[1], 10);
+            const month = parseInt(match[2], 10);
+            const year = parseInt(match[3], 10);
+
+            if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+                return null;
+            }
+
+            const dateObj = new Date(year, month - 1, day);
+            if (
+                dateObj.getFullYear() !== year ||
+                dateObj.getMonth() !== month - 1 ||
+                dateObj.getDate() !== day
+            ) {
+                return null;
+            }
+
+            const mm = String(month).padStart(2, '0');
+            const dd = String(day).padStart(2, '0');
+            return `${year}-${mm}-${dd}`;
+        }
+
+        function showFormError(msg) {
+            const errEl = document.getElementById('form-error');
+            if (!msg) {
+                errEl.classList.add('hidden');
+                errEl.textContent = '';
+            } else {
+                errEl.textContent = msg;
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function getDefaultData() {
+            return [
+                {
+                    id: 'item-1',
+                    name: 'Barilla Spaghetti No. 5',
+                    barcode: '8076800195057',
+                    location: 'Vorratskammer',
+                    image: null,
+                    batches: [
+                        { mhd: getRelativeIsoDate(45), qty: 1 },
+                        { mhd: getRelativeIsoDate(180), qty: 3 }
+                    ]
+                },
+                {
+                    id: 'item-2',
+                    name: 'Weihenstephan Frische Alpenmilch',
+                    barcode: '4008400404127',
+                    location: 'Kühlschrank',
+                    image: null,
+                    batches: [
+                        { mhd: getRelativeIsoDate(5), qty: 2 }
+                    ]
+                },
+                {
+                    id: 'item-3',
+                    name: 'Bio Naturjoghurt 3,8%',
+                    barcode: '4311501440212',
+                    location: 'Kühlschrank',
+                    image: null,
+                    batches: [
+                        { mhd: getRelativeIsoDate(-2), qty: 1 }
+                    ]
+                },
+                {
+                    id: 'item-4',
+                    name: 'Passierte Tomaten (500g)',
+                    barcode: '4001686301500',
+                    location: 'Keller',
+                    image: null,
+                    batches: [
+                        { mhd: getRelativeIsoDate(320), qty: 4 }
+                    ]
+                },
+                {
+                    id: 'item-5',
+                    name: 'Albi Apfelsaft klar (1L)',
+                    barcode: '4001484000018',
+                    location: 'Keller',
+                    image: null,
+                    batches: [
+                        { mhd: getRelativeIsoDate(12), qty: 2 }
+                    ]
+                }
+            ];
+        }
+
+        function getStorageKeyForHousehold(code) {
+            return STORAGE_PREFIX + normalizeHouseholdCode(code);
+        }
+
+        function loadDataForHousehold(code) {
+            const key = getStorageKeyForHousehold(code);
+            try {
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    inventory = Array.isArray(parsed) ? parsed : [];
+                } else {
+                    inventory = code === DEFAULT_HOUSEHOLD ? getDefaultData() : [];
+                    localStorage.setItem(key, JSON.stringify(inventory));
+                }
+            } catch (e) {
+                console.error('Fehler beim Laden:', e);
+                inventory = [];
+            }
+        }
+
+        function saveData() {
+            const key = getStorageKeyForHousehold(currentHousehold);
+            try {
+                localStorage.setItem(key, JSON.stringify(inventory));
+            } catch (e) {
+                showToast('Speicher voll – bitte evtl. ein großes Foto entfernen.');
+            }
+            if (window.syncHouseholdBridge && typeof window.syncHouseholdBridge.pushInventory === 'function') {
+                window.syncHouseholdBridge.pushInventory(currentHousehold, inventory);
+            }
+        }
+
+        window.applyRemoteInventory = function(code, items) {
+            if (normalizeHouseholdCode(code) !== currentHousehold) return;
+            inventory = Array.isArray(items) ? items : [];
+            try {
+                localStorage.setItem(getStorageKeyForHousehold(currentHousehold), JSON.stringify(inventory));
+            } catch (e) {}
+            renderInventory();
+        };
+
+        function escapeHtml(str) {
+            return String(str || '').replace(/[&<>"']/g, function(m) {
+                return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+            });
+        }
+
+        // ==========================================
+        // HAUSHALT-MODAL, EINLADUNG & JSON
+        // ==========================================
+        function openHouseholdModal() {
+            document.getElementById('household-code-input').value = currentHousehold;
+            document.getElementById('invite-link-output').value = buildInviteLink(currentHousehold);
+
+            const warningEl = document.getElementById('invite-sandbox-warning');
+            if (isStandardHttpContext()) {
+                warningEl.classList.add('hidden');
+            } else {
+                warningEl.classList.remove('hidden');
+            }
+
+            document.getElementById('household-modal').classList.remove('hidden');
+        }
+
+        function closeHouseholdModal() {
+            document.getElementById('household-modal').classList.add('hidden');
+        }
+
+        function switchHouseholdFromInput() {
+            const input = document.getElementById('household-code-input');
+            const normalized = normalizeHouseholdCode(input.value);
+            input.value = normalized;
+            setActiveHousehold(normalized, { updateUrl: true });
+            document.getElementById('invite-link-output').value = buildInviteLink(normalized);
+            showToast(`Haushalt gewechselt: ${normalized}`);
+        }
+
+        function generateNewHouseholdCode() {
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            const code = `FAMILIE-${rand}`;
+            document.getElementById('household-code-input').value = code;
+            setActiveHousehold(code, { updateUrl: true });
+            document.getElementById('invite-link-output').value = buildInviteLink(code);
+            showToast(`Neuer Haushalt erstellt: ${code}`);
+        }
+
+        function copyTextFallback(text, successMsg) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.setAttribute('readonly', '');
+            temp.style.position = 'fixed';
+            temp.style.opacity = '0';
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg);
+            } catch (e) {
+                showToast('Kopieren nicht möglich – bitte manuell markieren.');
+            }
+            document.body.removeChild(temp);
+        }
+
+        function copyHouseholdCode() {
+            copyTextFallback(currentHousehold, `Code ${currentHousehold} kopiert.`);
+        }
+
+        function copyInviteLink() {
+            const link = buildInviteLink(currentHousehold);
+            document.getElementById('invite-link-output').value = link;
+            if (!isStandardHttpContext()) {
+                copyTextFallback(currentHousehold, 'Sandbox aktiv: Haushalts-Code statt Link kopiert.');
+                return;
+            }
+            copyTextFallback(link, 'Einladungs-Link kopiert.');
+        }
+
+        function exportInventoryJson() {
+            const payload = {
+                app: 'Vorratskammer',
+                household: currentHousehold,
+                exportedAt: new Date().toISOString(),
+                items: inventory
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `vorratskammer-${currentHousehold.toLowerCase()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('JSON-Backup exportiert.');
+        }
+
+        function importInventoryJson(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(String(e.target.result || ''));
+                    const items = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.items) ? parsed.items : null);
+                    if (!items) {
+                        showToast('Ungültiges JSON-Format.');
+                        return;
+                    }
+                    inventory = items;
+                    saveData();
+                    renderInventory();
+                    showToast(`${items.length} Artikel importiert.`);
+                } catch (err) {
+                    showToast('JSON konnte nicht gelesen werden.');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // ==========================================
+        // NAVIGATION & FILTER
+        // ==========================================
+        function navigate(view) {
+            const homeView = document.getElementById('view-home');
+            const scannerView = document.getElementById('view-scanner');
+            const navHome = document.getElementById('nav-home');
+            const subtitle = document.getElementById('header-subtitle');
+
+            if (view === 'home') {
+                stopCamera();
+                homeView.classList.remove('hidden');
+                scannerView.classList.add('hidden');
+                navHome.classList.add('text-emerald-600');
+                navHome.classList.remove('text-slate-500');
+                subtitle.textContent = 'Übersicht & MHD';
+                renderInventory();
+            } else if (view === 'scanner') {
+                homeView.classList.add('hidden');
+                scannerView.classList.remove('hidden');
+                navHome.classList.remove('text-emerald-600');
+                navHome.classList.add('text-slate-500');
+                subtitle.textContent = 'Barcode-Scanner';
+            }
+        }
+
+        function setFilter(loc) {
+            currentFilter = loc;
+            document.querySelectorAll('.filter-chip').forEach(btn => {
+                if (btn.dataset.loc === loc) {
+                    btn.className = 'filter-chip shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition shadow-sm bg-slate-900 text-white';
+                } else {
+                    btn.className = 'filter-chip shrink-0 px-4 py-2 rounded-full text-sm font-medium transition bg-white text-slate-600 border border-slate-200 hover:bg-slate-50';
+                }
+            });
+            renderInventory();
+        }
+
+        // ==========================================
+        // MHD LOGIK & HELPER
+        // ==========================================
+        function getDaysUntil(dateStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const target = new Date(dateStr + 'T00:00:00');
+            return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+        }
+
+        function getMhdBadgeInfo(dateStr) {
+            const days = getDaysUntil(dateStr);
+            const formatted = isoToDisplayDate(dateStr);
+            if (days < 0) {
+                return {
+                    label: `Abgelaufen (${formatted})`,
+                    colorClass: 'bg-rose-100 text-rose-800 border-rose-200',
+                    dotClass: 'bg-rose-500',
+                    status: 'expired'
+                };
+            } else if (days <= 14) {
+                return {
+                    label: days === 0 ? `Heute (${formatted})` : `Noch ${days} Tg. (${formatted})`,
+                    colorClass: 'bg-amber-100 text-amber-800 border-amber-200',
+                    dotClass: 'bg-amber-500',
+                    status: 'soon'
+                };
+            } else {
+                return {
+                    label: formatted,
+                    colorClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                    dotClass: 'bg-emerald-500',
+                    status: 'ok'
+                };
+            }
+        }
+
+        function getOldestBatch(item) {
+            if (!item.batches || item.batches.length === 0) return null;
+            return [...item.batches].sort((a, b) => a.mhd.localeCompare(b.mhd))[0];
+        }
+
+        function getTotalQty(item) {
+            return (item.batches || []).reduce((sum, b) => sum + (parseInt(b.qty, 10) || 0), 0);
+        }
+
+        // ==========================================
+        // RENDERING DER BESTANDSLISTE (ohne Stift-Icon)
+        // ==========================================
+        function renderInventory() {
+            const listEl = document.getElementById('inventory-list');
+            const emptyEl = document.getElementById('empty-state');
+            const query = document.getElementById('search-input').value.trim().toLowerCase();
+
+            let totalPieces = 0;
+            let soonCount = 0;
+            let expiredCount = 0;
+
+            const filtered = inventory.filter(item => {
+                if (getTotalQty(item) <= 0) return false;
+                const matchLoc = currentFilter === 'Alle' || item.location === currentFilter;
+                const matchSearch = !query ||
+                    item.name.toLowerCase().includes(query) ||
+                    (item.barcode && item.barcode.toLowerCase().includes(query));
+                return matchLoc && matchSearch;
+            });
+
+            filtered.sort((a, b) => {
+                const oa = getOldestBatch(a)?.mhd || '9999-12-31';
+                const ob = getOldestBatch(b)?.mhd || '9999-12-31';
+                return oa.localeCompare(ob);
+            });
+
+            filtered.forEach(item => {
+                totalPieces += getTotalQty(item);
+                (item.batches || []).forEach(b => {
+                    const info = getMhdBadgeInfo(b.mhd);
+                    if (info.status === 'expired') expiredCount += b.qty;
+                    else if (info.status === 'soon') soonCount += b.qty;
+                });
+            });
+
+            document.getElementById('stat-total').textContent = totalPieces;
+            document.getElementById('stat-soon').textContent = soonCount;
+            document.getElementById('stat-expired').textContent = expiredCount;
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            listEl.innerHTML = filtered.map(item => {
+                const totalQty = getTotalQty(item);
+                const oldest = getOldestBatch(item);
+                const mhdInfo = oldest ? getMhdBadgeInfo(oldest.mhd) : null;
+                const batchCount = (item.batches || []).length;
+                const safeName = escapeHtml(item.name);
+
+                const thumbHtml = item.image
+                    ? `<img src="${item.image}" alt="${safeName}" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0">`
+                    : '';
+
+                return `
+                    <div onclick="openEditModal('${item.id}')" class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm flex items-center gap-3 transition hover:border-slate-300 cursor-pointer active:bg-slate-50">
+                        ${thumbHtml}
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">${escapeHtml(item.location)}</span>
+                                ${batchCount > 1 ? `<span class="text-[10px] font-semibold text-slate-400">${batchCount} Chargen</span>` : ''}
+                            </div>
+                            <h3 class="text-sm font-bold text-slate-900 truncate">${safeName}</h3>
+                            ${mhdInfo ? `
+                            <div class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-[11px] font-semibold ${mhdInfo.colorClass}">
+                                <span class="w-1.5 h-1.5 rounded-full ${mhdInfo.dotClass}"></span>
+                                ${mhdInfo.label}
+                            </div>` : ''}
+                        </div>
+                        <div class="flex items-center bg-slate-100 rounded-xl p-0.5 border border-slate-200 shrink-0" onclick="event.stopPropagation()">
+                            <button type="button" onclick="event.stopPropagation(); quickChangeQty('${item.id}', -1)" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-700 hover:bg-white hover:shadow-sm font-bold text-lg transition" aria-label="Minus 1">−</button>
+                            <span class="w-8 text-center text-sm font-bold text-slate-900">${totalQty}</span>
+                            <button type="button" onclick="event.stopPropagation(); quickChangeQty('${item.id}', 1)" class="w-9 h-9 rounded-lg flex items-center justify-center text-emerald-700 hover:bg-white hover:shadow-sm font-bold text-lg transition" aria-label="Plus 1">+</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // BESTAND ÄNDERN (FIFO BEI -1, NEUESTE CHARGE BEI +1)
+        // ==========================================
+        function quickChangeQty(itemId, delta) {
+            const item = inventory.find(i => i.id === itemId);
+            if (!item) return;
+
+            if (delta < 0) {
+                takeOneFIFO(item);
+            } else {
+                if (item.batches && item.batches.length > 0) {
+                    const sortedNewest = [...item.batches].sort((a, b) => b.mhd.localeCompare(a.mhd));
+                    sortedNewest[0].qty += 1;
+                    saveData();
+                    renderInventory();
+                    showToast(`+1 ${item.name} eingelagert.`);
+                } else {
+                    openRestockModal(item);
+                }
+            }
+        }
+
+        function takeOneFIFO(item) {
+            if (!item.batches || item.batches.length === 0) return;
+            const backup = JSON.parse(JSON.stringify(inventory));
+
+            item.batches.sort((a, b) => a.mhd.localeCompare(b.mhd));
+            const oldestBatch = item.batches[0];
+            const mhdFormatted = isoToDisplayDate(oldestBatch.mhd);
+
+            oldestBatch.qty -= 1;
+            if (oldestBatch.qty <= 0) {
+                item.batches.shift();
+            }
+
+            const remaining = getTotalQty(item);
+            if (remaining <= 0) {
+                inventory = inventory.filter(i => i.id !== item.id);
+            }
+
+            saveData();
+            renderInventory();
+
+            const msg = remaining > 0
+                ? `−1 ${item.name} (MHD ${mhdFormatted}) entnommen.`
+                : `${item.name} ist jetzt leer (entfernt).`;
+
+            showToast(msg, () => {
+                inventory = backup;
+                saveData();
+                renderInventory();
+                showToast('Aktion rückgängig gemacht.');
+            });
+        }
+
+        // ==========================================
+        // HAUPT-SCANNER & OPEN FOOD FACTS API (v2)
+        // ==========================================
+        function setScanMode(mode) {
+            scanMode = mode;
+            const inBtn = document.getElementById('mode-in-btn');
+            const outBtn = document.getElementById('mode-out-btn');
+            const hint = document.getElementById('scan-mode-hint');
+
+            if (mode === 'in') {
+                inBtn.className = 'py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition bg-emerald-600 text-white shadow-sm';
+                outBtn.className = 'py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition text-slate-600 hover:bg-slate-50';
+                hint.className = 'bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm flex items-center gap-3';
+                hint.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0"></span><span><strong>Einlagern-Modus aktiv:</strong> Scanne einen Artikel, um den Bestand um 1 zu erhöhen oder ein neues Produkt anzulegen.</span>`;
+            } else {
+                outBtn.className = 'py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition bg-rose-600 text-white shadow-sm';
+                inBtn.className = 'py-3.5 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 transition text-slate-600 hover:bg-slate-50';
+                hint.className = 'bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl px-4 py-3 text-sm flex items-center gap-3';
+                hint.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0"></span><span><strong>Entnehmen-Modus aktiv:</strong> Scanne einen Artikel, um automatisch 1 Stück mit dem <strong>ältesten MHD</strong> auszubuchen.</span>`;
+            }
+        }
+
+        async function toggleCamera() {
+            if (isCameraRunning) {
+                stopCamera();
+                return;
+            }
+            const errEl = document.getElementById('camera-error');
+            const placeholder = document.getElementById('camera-placeholder');
+            const btn = document.getElementById('toggle-camera-btn');
+            errEl.classList.add('hidden');
+
+            try {
+                if (typeof Html5Qrcode === 'undefined') {
+                    throw new Error('Scanner-Bibliothek nicht geladen.');
+                }
+                if (!html5QrCode) {
+                    html5QrCode = new Html5Qrcode("reader");
+                }
+                placeholder.classList.add('hidden');
+                await html5QrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 250, height: 150 } },
+                    (decodedText) => {
+                        const now = Date.now();
+                        if (now - lastScanTime > 2000) {
+                            lastScanTime = now;
+                            if (navigator.vibrate) navigator.vibrate(100);
+                            processBarcode(decodedText);
+                        }
+                    },
+                    () => {}
+                );
+                isCameraRunning = true;
+                btn.textContent = 'Kamera stoppen';
+                btn.className = 'text-xs font-semibold px-3.5 py-2 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-700 transition';
+            } catch (err) {
+                placeholder.classList.remove('hidden');
+                errEl.textContent = 'Kamera konnte nicht gestartet werden (Berechtigung prüfen oder manuelle Eingabe nutzen).';
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function stopCamera() {
+            if (html5QrCode && isCameraRunning) {
+                html5QrCode.stop().then(() => {
+                    isCameraRunning = false;
+                    const btn = document.getElementById('toggle-camera-btn');
+                    btn.textContent = 'Kamera starten';
+                    btn.className = 'text-xs font-semibold px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition';
+                    document.getElementById('camera-placeholder').classList.remove('hidden');
+                }).catch(() => {});
+            }
+        }
+
+        function handleManualBarcode(e) {
+            e.preventDefault();
+            const input = document.getElementById('manual-barcode-input');
+            const code = input.value.trim();
+            if (code) {
+                processBarcode(code);
+                input.value = '';
+            }
+        }
+
+        async function processBarcode(barcode) {
+            const existing = inventory.find(i => i.barcode === barcode);
+
+            if (scanMode === 'out') {
+                if (existing && getTotalQty(existing) > 0) {
+                    takeOneFIFO(existing);
+                } else {
+                    showToast(`Barcode ${barcode} ist nicht im Lager vorhanden.`);
+                }
+                return;
+            }
+
+            if (existing) {
+                openRestockModal(existing);
+            } else {
+                openAddModal(barcode);
+                await lookupOpenFoodFacts(barcode);
+            }
+        }
+
+        async function lookupOpenFoodFacts(barcode) {
+            const statusEl = document.getElementById('api-status');
+            statusEl.textContent = 'Suche Produkt in Open Food Facts Datenbank...';
+            statusEl.className = 'mb-3 px-3 py-2 rounded-xl text-xs font-medium bg-blue-50 text-blue-700 border border-blue-100';
+            statusEl.classList.remove('hidden');
+
+            try {
+                const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json`);
+                const data = await res.json();
+                if (data.status === 1 && data.product) {
+                    const p = data.product;
+                    const prodName = p.product_name_de || p.product_name || p.generic_name_de || p.generic_name || '';
+                    if (prodName) {
+                        const nameInput = document.getElementById('form-name');
+                        if (!nameInput.value.trim()) {
+                            nameInput.value = prodName;
+                        }
+                        statusEl.textContent = 'Produkt gefunden! Bitte MHD (TT.MM.JJJJ) und Lagerort prüfen.';
+                        statusEl.className = 'mb-3 px-3 py-2 rounded-xl text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-100';
+                    } else {
+                        statusEl.textContent = 'Produkt ohne Namen gefunden. Bitte manuell eintragen.';
+                    }
+                } else {
+                    statusEl.textContent = 'Kein Eintrag gefunden – bitte Produktnamen manuell eingeben.';
+                    statusEl.className = 'mb-3 px-3 py-2 rounded-xl text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100';
+                }
+            } catch (err) {
+                statusEl.textContent = 'Offline oder API nicht erreichbar. Bitte manuell eingeben.';
+                statusEl.className = 'mb-3 px-3 py-2 rounded-xl text-xs font-medium bg-amber-50 text-amber-700 border border-amber-100';
+            }
+        }
+
+        // ==========================================
+        // MINI-SCANNER IM MODAL
+        // ==========================================
+        async function toggleModalScanner() {
+            if (isModalCameraRunning) {
+                stopModalScanner();
+                return;
+            }
+            const box = document.getElementById('modal-scanner-box');
+            const errEl = document.getElementById('modal-camera-error');
+            box.classList.remove('hidden');
+            errEl.classList.add('hidden');
+
+            try {
+                if (typeof Html5Qrcode === 'undefined') {
+                    throw new Error('Scanner-Bibliothek nicht geladen.');
+                }
+                if (!modalQrCode) {
+                    modalQrCode = new Html5Qrcode("modal-reader");
+                }
+                await modalQrCode.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 220, height: 120 } },
+                    (decodedText) => {
+                        if (navigator.vibrate) navigator.vibrate(100);
+                        document.getElementById('form-barcode').value = decodedText;
+                        stopModalScanner();
+                        showToast(`Barcode erkannt: ${decodedText}`);
+                        if (document.getElementById('form-mode').value === 'add' && !document.getElementById('form-name').value.trim()) {
+                            lookupOpenFoodFacts(decodedText);
+                        }
+                    },
+                    () => {}
+                );
+                isModalCameraRunning = true;
+            } catch (err) {
+                errEl.textContent = 'Kamera im Dialog nicht verfügbar (Berechtigung prüfen).';
+                errEl.classList.remove('hidden');
+            }
+        }
+
+        function stopModalScanner() {
+            const box = document.getElementById('modal-scanner-box');
+            if (modalQrCode && isModalCameraRunning) {
+                modalQrCode.stop().then(() => {
+                    isModalCameraRunning = false;
+                    box.classList.add('hidden');
+                }).catch(() => {
+                    isModalCameraRunning = false;
+                    box.classList.add('hidden');
+                });
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // MODALS (HINZUFÜGEN / EINLAGERN / BEARBEITEN)
+        // ==========================================
+        function renderEditBatches() {
+            const container = document.getElementById('edit-batches-list');
+            if (!editBatchesTemp || editBatchesTemp.length === 0) {
+                container.innerHTML = `<div class="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 text-center">Keine Chargen vorhanden – Artikel wird beim Speichern entfernt oder füge oben eine neue Charge hinzu.</div>`;
+                return;
+            }
+            container.innerHTML = editBatchesTemp.map((b, idx) => `
+                <div class="flex items-center gap-2 bg-slate-50 p-2 rounded-xl border border-slate-200">
+                    <input type="text" inputmode="numeric" placeholder="TT.MM.JJJJ" maxlength="10" value="${escapeHtml(b.mhdDisplay)}" oninput="autoFormatDateInput(this); updateTempBatch(${idx}, 'mhdDisplay', this.value)" class="flex-1 min-w-0 px-2.5 py-2 bg-white border border-slate-200 rounded-lg text-sm font-medium tracking-wide focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" aria-label="MHD im Format TT.MM.JJJJ">
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="text-[11px] font-semibold text-slate-500">Anz.</span>
+                        <input type="number" min="0" value="${b.qty}" onchange="updateTempBatch(${idx}, 'qty', this.value)" class="w-16 px-2 py-2 bg-white border border-slate-200 rounded-lg text-sm text-center font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-500" aria-label="Menge">
+                    </div>
+                    <button type="button" onclick="removeTempBatch(${idx})" class="w-9 h-9 rounded-lg flex items-center justify-center text-rose-600 hover:bg-rose-100 transition shrink-0" title="Charge löschen" aria-label="Charge löschen">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function updateTempBatch(index, field, value) {
+            if (!editBatchesTemp[index]) return;
+            if (field === 'qty') {
+                const parsed = parseInt(value, 10);
+                editBatchesTemp[index].qty = isNaN(parsed) || parsed < 0 ? 0 : parsed;
+            } else {
+                editBatchesTemp[index].mhdDisplay = value;
+            }
+        }
+
+        function addBatchRowInEdit() {
+            editBatchesTemp.push({ mhdDisplay: '', qty: 1 });
+            renderEditBatches();
+        }
+
+        function removeTempBatch(index) {
+            editBatchesTemp.splice(index, 1);
+            renderEditBatches();
+        }
+
+        function openAddModal(barcode = '') {
+            stopModalScanner();
+            showFormError('');
+            document.getElementById('form-mode').value = 'add';
+            document.getElementById('form-item-id').value = '';
+            document.getElementById('modal-title').textContent = 'Neuer Artikel';
+            document.getElementById('form-name').value = '';
+            document.getElementById('form-barcode').value = barcode;
+            document.getElementById('form-location').value = currentFilter !== 'Alle' ? currentFilter : 'Vorratskammer';
+            document.getElementById('form-mhd').value = '';
+            document.getElementById('form-qty').value = 1;
+            document.getElementById('batch-fields').classList.remove('hidden');
+            document.getElementById('form-mhd').required = true;
+            document.getElementById('form-qty').required = true;
+            document.getElementById('edit-batches-section').classList.add('hidden');
+            document.getElementById('delete-item-btn').classList.add('hidden');
+            document.getElementById('api-status').classList.add('hidden');
+            clearUploadedImage();
+            document.getElementById('item-modal').classList.remove('hidden');
+        }
+
+        function openRestockModal(item) {
+            stopModalScanner();
+            showFormError('');
+            document.getElementById('form-mode').value = 'restock';
+            document.getElementById('form-item-id').value = item.id;
+            document.getElementById('modal-title').textContent = 'Bestand erhöhen (+1)';
+            document.getElementById('form-name').value = item.name;
+            document.getElementById('form-barcode').value = item.barcode || '';
+            document.getElementById('form-location').value = item.location;
+            document.getElementById('form-mhd').value = '';
+            document.getElementById('form-qty').value = 1;
+            document.getElementById('batch-fields').classList.remove('hidden');
+            document.getElementById('form-mhd').required = true;
+            document.getElementById('form-qty').required = true;
+            document.getElementById('edit-batches-section').classList.add('hidden');
+            document.getElementById('delete-item-btn').classList.add('hidden');
+            document.getElementById('api-status').classList.add('hidden');
+            tempImageDataUrl = item.image || null;
+            updateImagePreview();
+            document.getElementById('item-modal').classList.remove('hidden');
+        }
+
+        function openEditModal(itemId) {
+            const item = inventory.find(i => i.id === itemId);
+            if (!item) return;
+            stopModalScanner();
+            showFormError('');
+            document.getElementById('form-mode').value = 'edit';
+            document.getElementById('form-item-id').value = item.id;
+            document.getElementById('modal-title').textContent = 'Artikel & MHD bearbeiten';
+            document.getElementById('form-name').value = item.name;
+            document.getElementById('form-barcode').value = item.barcode || '';
+            document.getElementById('form-location').value = item.location;
+            document.getElementById('batch-fields').classList.add('hidden');
+            document.getElementById('form-mhd').required = false;
+            document.getElementById('form-qty').required = false;
+            document.getElementById('edit-batches-section').classList.remove('hidden');
+
+            editBatchesTemp = (item.batches || [])
+                .sort((a, b) => a.mhd.localeCompare(b.mhd))
+                .map(b => ({ mhdDisplay: isoToDisplayDate(b.mhd), qty: b.qty }));
+            renderEditBatches();
+
+            document.getElementById('delete-item-btn').classList.remove('hidden');
+            document.getElementById('api-status').classList.add('hidden');
+            tempImageDataUrl = item.image || null;
+            updateImagePreview();
+            document.getElementById('item-modal').classList.remove('hidden');
+        }
+
+        function closeItemModal() {
+            stopModalScanner();
+            showFormError('');
+            document.getElementById('item-modal').classList.add('hidden');
+        }
+
+        function saveItemForm(e) {
+            e.preventDefault();
+            showFormError('');
+
+            const mode = document.getElementById('form-mode').value;
+            const id = document.getElementById('form-item-id').value;
+            const name = document.getElementById('form-name').value.trim();
+            const barcode = document.getElementById('form-barcode').value.trim();
+            const location = document.getElementById('form-location').value;
+
+            if (mode === 'edit') {
+                const item = inventory.find(i => i.id === id);
+                if (!item) return;
+
+                const mergedMap = {};
+                for (let i = 0; i < editBatchesTemp.length; i++) {
+                    const b = editBatchesTemp[i];
+                    if (b.qty <= 0) continue;
+                    const iso = parseGermanDateToIso(b.mhdDisplay);
+                    if (!iso) {
+                        showFormError(`Bitte gib für Charge ${i + 1} ein gültiges Datum im Format TT.MM.JJJJ ein (z. B. 24.12.2026).`);
+                        return;
+                    }
+                    mergedMap[iso] = (mergedMap[iso] || 0) + b.qty;
+                }
+
+                item.name = name;
+                item.barcode = barcode;
+                item.location = location;
+                item.image = tempImageDataUrl;
+                item.batches = Object.keys(mergedMap)
+                    .sort((a, b) => a.localeCompare(b))
+                    .map(dateKey => ({ mhd: dateKey, qty: mergedMap[dateKey] }));
+
+                if (item.batches.length === 0) {
+                    inventory = inventory.filter(i => i.id !== id);
+                    showToast(`${name} entfernt (keine Chargen übrig).`);
+                } else {
+                    showToast('Artikel & MHD aktualisiert.');
+                }
+            } else {
+                const mhdDisplay = document.getElementById('form-mhd').value.trim();
+                const mhdIso = parseGermanDateToIso(mhdDisplay);
+                if (!mhdIso) {
+                    showFormError('Bitte gib ein gültiges MHD im Format TT.MM.JJJJ ein (z. B. 24.12.2026).');
+                    return;
+                }
+                const qty = parseInt(document.getElementById('form-qty').value, 10) || 1;
+
+                if (mode === 'restock') {
+                    const item = inventory.find(i => i.id === id);
+                    if (item) {
+                        item.location = location;
+                        item.image = tempImageDataUrl;
+                        const existingBatch = item.batches.find(b => b.mhd === mhdIso);
+                        if (existingBatch) {
+                            existingBatch.qty += qty;
+                        } else {
+                            item.batches.push({ mhd: mhdIso, qty });
+                        }
+                        item.batches.sort((a, b) => a.mhd.localeCompare(b.mhd));
+                    }
+                    showToast(`+${qty} ${name} eingelagert.`);
+                } else {
+                    inventory.push({
+                        id: 'item-' + Date.now(),
+                        name,
+                        barcode,
+                        location,
+                        image: tempImageDataUrl,
+                        batches: [{ mhd: mhdIso, qty }]
+                    });
+                    showToast(`${name} hinzugefügt.`);
+                }
+            }
+
+            saveData();
+            closeItemModal();
+            renderInventory();
+        }
+
+        function deleteCurrentItem() {
+            const id = document.getElementById('form-item-id').value;
+            const backup = JSON.parse(JSON.stringify(inventory));
+            inventory = inventory.filter(i => i.id !== id);
+            saveData();
+            closeItemModal();
+            renderInventory();
+            showToast('Artikel gelöscht.', () => {
+                inventory = backup;
+                saveData();
+                renderInventory();
+            });
+        }
+
+        // ==========================================
+        // OPTIONALER FOTO-UPLOAD (KOMPRIMIERT)
+        // ==========================================
+        function handleImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    const maxSize = 200;
+                    let width = img.width;
+                    let height = img.height;
+
+                    if (width > height) {
+                        if (width > maxSize) {
+                            height *= maxSize / width;
+                            width = maxSize;
+                        }
+                    } else {
+                        if (height > maxSize) {
+                            width *= maxSize / height;
+                            height = maxSize;
+                        }
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+                    canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                    tempImageDataUrl = canvas.toDataURL('image/jpeg', 0.7);
+                    updateImagePreview();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearUploadedImage() {
+            tempImageDataUrl = null;
+            document.getElementById('form-image-input').value = '';
+            updateImagePreview();
+        }
+
+        function updateImagePreview() {
+            const box = document.getElementById('image-preview-box');
+            const rmBtn = document.getElementById('remove-image-btn');
+            if (tempImageDataUrl) {
+                box.innerHTML = `<img src="${tempImageDataUrl}" class="w-full h-full object-cover" alt="Vorschau">`;
+                rmBtn.classList.remove('hidden');
+            } else {
+                box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>`;
+                rmBtn.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // TOAST BENACHRICHTIGUNGEN
+        // ==========================================
+        function showToast(message, undoFn = null) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            const undoBtn = document.getElementById('toast-undo-btn');
+
+            msgEl.textContent = message;
+            undoCallback = undoFn;
+
+            if (undoFn) {
+                undoBtn.classList.remove('hidden');
+                undoBtn.onclick = () => {
+                    if (undoCallback) undoCallback();
+                    toast.classList.add('hidden');
+                };
+            } else {
+                undoBtn.classList.add('hidden');
+            }
+
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 4000);
+        }
+
+        // ==========================================
+        // APP START
+        // ==========================================
+        window.onload = function() {
+            const urlCode = readHouseholdFromUrl();
+            let savedCode = null;
+            try {
+                savedCode = localStorage.getItem(HOUSEHOLD_STORAGE_KEY);
+            } catch (e) {}
+
+            const initialCode = urlCode || (savedCode ? normalizeHouseholdCode(savedCode) : DEFAULT_HOUSEHOLD);
+            setActiveHousehold(initialCode, { updateUrl: Boolean(urlCode) });
+        };
+    </script>
+</body>
+</html>
