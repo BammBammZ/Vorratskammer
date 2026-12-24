@@ -76,13 +76,8 @@
       </button>
     </div>
 
-    <!-- Lagerort-Filter -->
-    <div class="max-w-xl mx-auto mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
-      <button type="button" data-filter="Alle" onclick="setFilter('Alle')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-emerald-600 text-white">Alle</button>
-      <button type="button" data-filter="Vorratskammer" onclick="setFilter('Vorratskammer')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Vorratskammer</button>
-      <button type="button" data-filter="Keller" onclick="setFilter('Keller')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Keller</button>
-      <button type="button" data-filter="Kühlschrank" onclick="setFilter('Kühlschrank')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Kühlschrank</button>
-    </div>
+    <!-- Lagerort-Filter (dynamisch) -->
+    <div id="locationFilterBar" class="max-w-xl mx-auto mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
   </header>
 
   <!-- Hauptinhalt -->
@@ -195,11 +190,7 @@
         <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Lagerort</label>
-            <select id="newLocation" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
-              <option value="Vorratskammer">Vorratskammer</option>
-              <option value="Keller">Keller</option>
-              <option value="Kühlschrank">Kühlschrank</option>
-            </select>
+            <select id="newLocation" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none"></select>
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Menge</label>
@@ -264,9 +255,14 @@
   <div id="batchModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center p-0 sm:p-4">
     <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
       <div class="sticky top-0 bg-white dark:bg-slate-900 flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
-        <div class="min-w-0">
+        <div class="min-w-0 flex-1 pr-2">
           <h2 id="batchTitle" class="font-bold text-sm truncate">Artikel</h2>
-          <p id="batchMeta" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+          <div class="flex items-center gap-2 mt-1 flex-wrap">
+            <p id="batchMeta" class="text-[11px] text-slate-500 dark:text-slate-400 truncate"></p>
+            <select id="batchLocationSelect" onchange="updateCurrentItemLocation(this.value)"
+              aria-label="Lagerort ändern"
+              class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
         </div>
         <button type="button" onclick="closeBatchModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">&times;</button>
       </div>
@@ -317,6 +313,17 @@
             <button type="button" onclick="saveCurrentHouseholdToList()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">+ Speichern / Namen übernehmen</button>
           </div>
           <div id="savedHouseholdsList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+        </div>
+
+        <!-- Eigene Lagerorte -->
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Lagerorte dieses Haushalts</label>
+          <div class="flex gap-2">
+            <input id="newLocationInput" type="text" placeholder="z. B. Gefriertruhe, Speisekammer…"
+              class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            <button type="button" onclick="addLocation()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">+ Ort</button>
+          </div>
+          <div id="locationsList" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <!-- Warnungen & Benachrichtigungen -->
@@ -399,6 +406,7 @@
 
     const SAVED_HOUSEHOLDS_KEY = 'vk_saved_households';
     const SETTINGS_KEY = 'vk_settings_v1';
+    const DEFAULT_LOCATIONS = ['Vorratskammer', 'Keller', 'Kühlschrank'];
     const DEFAULT_SETTINGS = {
       mhdWarn: true,
       lowStockWarn: true,
@@ -576,6 +584,112 @@
       return `vk_items_${householdId}`;
     }
 
+    function locationsKey() {
+      return `vk_locations_${householdId}`;
+    }
+
+    function getLocations() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(locationsKey()) || 'null');
+        const list = Array.isArray(raw) && raw.length ? raw : DEFAULT_LOCATIONS;
+        const cleaned = [];
+        list.forEach(loc => {
+          const name = String(loc || '').trim();
+          if (name && !cleaned.some(x => x.toLowerCase() === name.toLowerCase())) {
+            cleaned.push(name);
+          }
+        });
+        return cleaned.length ? cleaned : [...DEFAULT_LOCATIONS];
+      } catch {
+        return [...DEFAULT_LOCATIONS];
+      }
+    }
+
+    function saveLocations(list) {
+      const cleaned = [];
+      (list || []).forEach(loc => {
+        const name = String(loc || '').trim();
+        if (name && !cleaned.some(x => x.toLowerCase() === name.toLowerCase())) {
+          cleaned.push(name);
+        }
+      });
+      localStorage.setItem(locationsKey(), JSON.stringify(cleaned.length ? cleaned : [...DEFAULT_LOCATIONS]));
+    }
+
+    function renderLocationFilterBar() {
+      const bar = document.getElementById('locationFilterBar');
+      if (!bar) return;
+      const locs = getLocations();
+      if (currentFilter !== 'Alle' && !locs.includes(currentFilter)) {
+        currentFilter = 'Alle';
+      }
+
+      const buttons = ['Alle', ...locs].map(loc => {
+        const active = currentFilter === loc;
+        const escaped = escapeHtml(loc);
+        const attr = loc.replace(/'/g, "\\'");
+        return `<button type="button" data-filter="${escaped}" onclick="setFilter('${attr}')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}">${escaped}</button>`;
+      });
+      bar.innerHTML = buttons.join('');
+    }
+
+    function syncLocationSelects(preferred = '') {
+      const locs = getLocations();
+      const select = document.getElementById('newLocation');
+      if (!select) return;
+      const current = preferred || select.value || locs[0] || 'Vorratskammer';
+      select.innerHTML = locs.map(loc => `<option value="${escapeHtml(loc)}">${escapeHtml(loc)}</option>`).join('');
+      select.value = locs.includes(current) ? current : (locs[0] || 'Vorratskammer');
+    }
+
+    function renderLocationsManager() {
+      const wrap = document.getElementById('locationsList');
+      if (!wrap) return;
+      const locs = getLocations();
+
+      wrap.innerHTML = locs.map(loc => {
+        const escaped = escapeHtml(loc);
+        const attr = loc.replace(/'/g, "\\'");
+        const canDelete = locs.length > 1;
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+            <span class="text-xs font-semibold truncate">${escaped}</span>
+            ${canDelete ? `<button type="button" onclick="removeLocation('${attr}')" class="text-slate-400 hover:text-red-500 text-sm font-bold px-1 leading-none">&times;</button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.addLocation = function () {
+      const input = document.getElementById('newLocationInput');
+      const name = (input?.value || '').trim();
+      if (!name) return showToast('Bitte Lagerort eingeben');
+      const locs = getLocations();
+      if (locs.some(x => x.toLowerCase() === name.toLowerCase())) {
+        return showToast('Lagerort existiert bereits');
+      }
+      locs.push(name);
+      saveLocations(locs);
+      if (input) input.value = '';
+      renderLocationFilterBar();
+      syncLocationSelects(name);
+      renderLocationsManager();
+      saveData();
+      showToast(`Lagerort „${name}“ hinzugefügt`);
+    };
+
+    window.removeLocation = function (name) {
+      const locs = getLocations().filter(x => x !== name);
+      if (!locs.length) return showToast('Mindestens ein Lagerort muss bleiben');
+      saveLocations(locs);
+      if (currentFilter === name) currentFilter = 'Alle';
+      renderLocationFilterBar();
+      syncLocationSelects();
+      renderLocationsManager();
+      saveData();
+      showToast(`Lagerort „${name}“ entfernt`);
+    };
+
     function syncHouseholdHeaderAndInputs() {
       const displayName = getHouseholdDisplayName(householdId);
       const badge = document.getElementById('householdBadge');
@@ -604,6 +718,8 @@
         db = getFirestore(app);
 
         syncHouseholdHeaderAndInputs();
+        renderLocationFilterBar();
+        syncLocationSelects();
         loadLocal();
         setSyncStatus('Melde an…', 'bg-amber-400');
 
@@ -622,12 +738,16 @@
       } catch (e) {
         console.error(e);
         setSyncStatus('Lokal (Offline)', 'bg-amber-400');
+        renderLocationFilterBar();
+        syncLocationSelects();
         loadLocal();
       }
     }
 
     function subscribeHousehold() {
       syncHouseholdHeaderAndInputs();
+      renderLocationFilterBar();
+      syncLocationSelects();
       loadLocal();
 
       if (!db || !isAuthenticated) return;
@@ -636,11 +756,22 @@
       setSyncStatus('Verbinde…', 'bg-amber-400');
       const ref = doc(db, 'haushalte', householdId);
       unsubscribe = onSnapshot(ref, (snap) => {
-        if (snap.exists() && Array.isArray(snap.data().items)) {
-          items = snap.data().items;
-          saveLocal();
-          renderList();
-          maybeSendBrowserAlert(false);
+        if (snap.exists()) {
+          const data = snap.data();
+
+          if (Array.isArray(data.locations) && data.locations.length) {
+            saveLocations(data.locations);
+            renderLocationFilterBar();
+            syncLocationSelects();
+            renderLocationsManager();
+          }
+
+          if (Array.isArray(data.items)) {
+            items = data.items;
+            saveLocal();
+            renderList();
+            maybeSendBrowserAlert(false);
+          }
         } else if (items.length > 0) {
           saveData();
         }
@@ -671,7 +802,15 @@
       if (!db || !isAuthenticated) return;
       try {
         const ref = doc(db, 'haushalte', householdId);
-        await setDoc(ref, { items, updatedAt: new Date().toISOString() }, { merge: true });
+        await setDoc(
+          ref,
+          {
+            items,
+            locations: getLocations(),
+            updatedAt: new Date().toISOString()
+          },
+          { merge: true }
+        );
       } catch (err) {
         console.error('Speichern fehlgeschlagen:', err);
         showToast('Cloud-Speichern fehlgeschlagen (Regeln prüfen)');
@@ -995,10 +1134,7 @@
 
     window.setFilter = function (f) {
       currentFilter = f;
-      document.querySelectorAll('.filter-btn').forEach(btn => {
-        const active = btn.dataset.filter === f;
-        btn.className = `filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`;
-      });
+      renderLocationFilterBar();
       renderList();
     };
 
@@ -1010,7 +1146,9 @@
     window.goHome = function () {
       document.getElementById('searchInput').value = '';
       currentMhdFilter = 'all';
-      setFilter('Alle');
+      currentFilter = 'Alle';
+      renderLocationFilterBar();
+      renderList();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
@@ -1038,6 +1176,7 @@
 
     window.openAddItemModal = function (prefillBarcode = '') {
       pendingImageDataUrl = '';
+      syncLocationSelects(currentFilter === 'Alle' ? '' : currentFilter);
       document.getElementById('newBarcode').value = prefillBarcode;
       document.getElementById('newName').value = '';
       document.getElementById('newQty').value = '1';
@@ -1045,7 +1184,6 @@
       document.getElementById('newMhd').value = '';
       document.getElementById('newMhdWarnDays').value = '';
       document.getElementById('newLowStockThreshold').value = '';
-      document.getElementById('newLocation').value = currentFilter === 'Alle' ? 'Vorratskammer' : currentFilter;
       document.getElementById('newImageFile').value = '';
       document.getElementById('newImagePreview').classList.add('hidden');
       document.getElementById('addItemModal').classList.remove('hidden');
@@ -1137,13 +1275,41 @@
       document.getElementById('batchModal').classList.add('hidden');
     };
 
+    function syncBatchLocationSelect(item) {
+      const select = document.getElementById('batchLocationSelect');
+      if (!select || !item) return;
+
+      const locs = getLocations();
+      const options = [...locs];
+      if (item.location && !options.includes(item.location)) {
+        options.unshift(item.location);
+      }
+
+      select.innerHTML = options
+        .map(loc => `<option value="${escapeHtml(loc)}">${escapeHtml(loc)}</option>`)
+        .join('');
+      select.value = item.location || options[0] || 'Vorratskammer';
+    }
+
+    window.updateCurrentItemLocation = function (nextLocation) {
+      const item = items.find(i => i.id === currentItemId);
+      const clean = String(nextLocation || '').trim();
+      if (!item || !clean || item.location === clean) return;
+
+      item.location = clean;
+      saveData();
+      renderBatchModal();
+      showToast(`Lagerort: ${clean}`);
+    };
+
     function renderBatchModal() {
       const item = items.find(i => i.id === currentItemId);
       if (!item) return closeBatchModal();
       const unit = item.unit || 'Stk.';
       const lowThr = getItemLowThreshold(item);
       document.getElementById('batchTitle').textContent = item.name;
-      document.getElementById('batchMeta').textContent = `${item.location} • Einheit: ${unit} • Warnung: ${getItemWarnDays(item)}d • Knapp ≤ ${formatQty(lowThr)} ${unit}`;
+      document.getElementById('batchMeta').textContent = `Einheit: ${unit} • Warnung: ${getItemWarnDays(item)}d • Knapp ≤ ${formatQty(lowThr)} ${unit}`;
+      syncBatchLocationSelect(item);
       item.batches = sortBatches(item.batches || []);
 
       const list = document.getElementById('batchList');
@@ -1380,6 +1546,7 @@
     window.openHouseholdModal = function () {
       syncHouseholdHeaderAndInputs();
       renderSavedHouseholds();
+      renderLocationsManager();
       syncSettingsUI();
       applyTheme(localStorage.getItem('vk_theme') || 'auto');
       document.getElementById('householdModal').classList.remove('hidden');
@@ -1411,7 +1578,7 @@
     };
 
     window.exportJson = function () {
-      const blob = new Blob([JSON.stringify({ householdId, householdName: getHouseholdDisplayName(householdId), exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ householdId, householdName: getHouseholdDisplayName(householdId), locations: getLocations(), exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `vorratskammer-${householdId.toLowerCase()}.json`;
@@ -1428,6 +1595,11 @@
           const parsed = JSON.parse(reader.result);
           const imported = Array.isArray(parsed) ? parsed : parsed.items;
           if (!Array.isArray(imported)) return showToast('Ungültiges JSON-Format');
+          if (!Array.isArray(parsed) && Array.isArray(parsed.locations) && parsed.locations.length) {
+            saveLocations(parsed.locations);
+            renderLocationFilterBar();
+            syncLocationSelects();
+          }
           items = imported;
           saveData();
           closeHouseholdModal();
