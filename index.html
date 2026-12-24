@@ -12,6 +12,24 @@
     body { -webkit-tap-highlight-color: transparent; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .mhd-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 9999px;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .mhd-expired { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .mhd-urgent  { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .mhd-soon    { background: #fefce8; color: #a16207; border-color: #fef08a; }
+    .mhd-ok      { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+    .mhd-none    { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+    .card-mhd-expired { border-left: 4px solid #dc2626 !important; }
+    .card-mhd-urgent  { border-left: 4px solid #ea580c !important; }
+    .card-mhd-soon    { border-left: 4px solid #eab308 !important; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen pb-24 font-sans">
@@ -380,6 +398,31 @@
       return dt;
     }
 
+    function getMhdStatus(mhdStr) {
+      const exp = parseGermanDate(mhdStr);
+      if (!exp) {
+        return { level: 'none', label: 'Kein MHD', days: 999999, cardClass: '' };
+      }
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      exp.setHours(0, 0, 0, 0);
+      const days = Math.round((exp - today) / 86400000);
+
+      if (days < 0) {
+        return { level: 'expired', label: `Abgelaufen (${Math.abs(days)}d)`, days, cardClass: 'card-mhd-expired' };
+      }
+      if (days === 0) {
+        return { level: 'urgent', label: 'Heute fällig', days, cardClass: 'card-mhd-urgent' };
+      }
+      if (days <= 3) {
+        return { level: 'urgent', label: `In ${days}d`, days, cardClass: 'card-mhd-urgent' };
+      }
+      if (days <= 7) {
+        return { level: 'soon', label: `In ${days}d`, days, cardClass: 'card-mhd-soon' };
+      }
+      return { level: 'ok', label: `In ${days}d`, days, cardClass: '' };
+    }
+
     function sortBatches(batches) {
       return [...batches].sort((a, b) => {
         const da = parseGermanDate(a.mhd);
@@ -388,6 +431,20 @@
         if (da) return -1;
         if (db) return 1;
         return 0;
+      });
+    }
+
+    function getNextMhd(item) {
+      const sorted = sortBatches(item.batches || []);
+      return sorted.find(b => b.mhd)?.mhd || '';
+    }
+
+    function sortItemsByMhd(list) {
+      return [...list].sort((a, b) => {
+        const sa = getMhdStatus(getNextMhd(a));
+        const sb = getMhdStatus(getNextMhd(b));
+        if (sa.days !== sb.days) return sa.days - sb.days;
+        return (a.name || '').localeCompare(b.name || '', 'de');
       });
     }
 
@@ -422,22 +479,27 @@
       }
       empty.classList.add('hidden');
 
-      list.innerHTML = filtered.map(item => {
+      const sortedItems = sortItemsByMhd(filtered);
+
+      list.innerHTML = sortedItems.map(item => {
         const qty = totalQty(item);
-        const sorted = sortBatches(item.batches || []);
-        const nextMhd = sorted.find(b => b.mhd)?.mhd || 'Kein MHD';
+        const nextMhd = getNextMhd(item);
+        const mhd = getMhdStatus(nextMhd);
         const imgHtml = item.image
           ? `<img src="${item.image}" alt="" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-100" />`
           : `<div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg shrink-0">📦</div>`;
 
         return `
-          <div onclick="openBatchModal('${item.id}')" class="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm flex items-center gap-3 active:scale-[0.99] transition cursor-pointer">
+          <div onclick="openBatchModal('${item.id}')" class="bg-white rounded-2xl p-3 border border-slate-200 ${mhd.cardClass} shadow-sm flex items-center gap-3 active:scale-[0.99] transition cursor-pointer">
             ${imgHtml}
             <div class="flex-1 min-w-0">
-              <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(item.name)}</div>
+              <div class="flex items-center gap-1.5 min-w-0">
+                <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(item.name)}</div>
+                <span class="mhd-badge mhd-${mhd.level}">${escapeHtml(mhd.label)}</span>
+              </div>
               <div class="text-[11px] text-slate-500 flex flex-wrap gap-x-2 mt-0.5">
                 <span>${escapeHtml(item.location)}</span>
-                <span>• MHD: <strong>${escapeHtml(nextMhd)}</strong></span>
+                <span>• MHD: <strong>${escapeHtml(nextMhd || 'Kein MHD')}</strong></span>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
@@ -596,15 +658,21 @@
         list.innerHTML = '<p class="text-xs text-slate-400">Keine Chargen vorhanden.</p>';
         return;
       }
-      list.innerHTML = item.batches.map(b => `
-        <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
-          <div>
-            <div class="text-xs font-bold">${b.mhd ? escapeHtml(b.mhd) : 'Ohne MHD'}</div>
-            <div class="text-[11px] text-slate-500">Menge: ${b.qty}</div>
+      list.innerHTML = item.batches.map(b => {
+        const st = getMhdStatus(b.mhd);
+        return `
+          <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold">${b.mhd ? escapeHtml(b.mhd) : 'Ohne MHD'}</span>
+                <span class="mhd-badge mhd-${st.level}">${escapeHtml(st.label)}</span>
+              </div>
+              <div class="text-[11px] text-slate-500">Menge: ${b.qty}</div>
+            </div>
+            <button onclick="deleteBatch('${b.id}')" class="text-xs text-red-600 font-semibold px-2 py-1 rounded-lg hover:bg-red-50">Entfernen</button>
           </div>
-          <button onclick="deleteBatch('${b.id}')" class="text-xs text-red-600 font-semibold px-2 py-1 rounded-lg hover:bg-red-50">Entfernen</button>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     window.addBatchToItem = function (e) {
@@ -695,7 +763,9 @@
           fetchOpenFoodFacts(decodedText);
         },
         () => {}
-      ).catch(() => showToast('Kamera nicht verfügbar'));
+      ).catch(() => {
+        showToast('Mini-Scanner fehlgeschlagen');
+      });
     };
 
     function stopMiniScanner() {
@@ -705,7 +775,7 @@
       document.getElementById('miniReaderWrap').classList.add('hidden');
     }
 
-    // Haushalt & Teilen
+    // Haushalt & Backup
     window.openHouseholdModal = function () {
       document.getElementById('householdInput').value = householdId;
       document.getElementById('householdModal').classList.remove('hidden');
@@ -716,35 +786,30 @@
     };
 
     window.switchHousehold = function () {
-      const next = (document.getElementById('householdInput').value || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-      if (!next) return showToast('Ungültiger Code');
+      const next = (document.getElementById('householdInput').value || '').trim().toUpperCase();
+      if (!next) return showToast('Bitte Code eingeben');
       householdId = next;
       localStorage.setItem('vk_household', householdId);
-      const url = new URL(window.location.href);
-      url.searchParams.set('haushalt', householdId);
-      window.history.replaceState({}, '', url);
       subscribeHousehold();
       closeHouseholdModal();
-      showToast(`Haushalt ${householdId} aktiv`);
+      showToast(`Haushalt: ${householdId}`);
     };
 
-    window.copyInviteLink = async function () {
-      const url = new URL(window.location.href);
-      url.searchParams.set('haushalt', householdId);
-      try {
-        await navigator.clipboard.writeText(url.toString());
-        showToast('Einladungs-Link kopiert!');
-      } catch {
-        showToast(url.toString());
-      }
+    window.copyInviteLink = function () {
+      const url = `${window.location.origin}${window.location.pathname}?haushalt=${encodeURIComponent(householdId)}`;
+      navigator.clipboard?.writeText(url).then(
+        () => showToast('Einladungs-Link kopiert'),
+        () => showToast(url)
+      );
     };
 
     window.exportJson = function () {
-      const blob = new Blob([JSON.stringify({ householdId, items }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ householdId, exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `vorratskammer-${householdId}.json`;
+      a.download = `vorratskammer-${householdId.toLowerCase()}.json`;
       a.click();
+      URL.revokeObjectURL(a.href);
     };
 
     window.importJson = function (e) {
@@ -754,13 +819,12 @@
       reader.onload = () => {
         try {
           const parsed = JSON.parse(reader.result);
-          if (Array.isArray(parsed.items)) {
-            items = parsed.items;
-            saveData();
-            showToast('Import erfolgreich');
-          } else {
-            showToast('Ungültige JSON-Datei');
-          }
+          const imported = Array.isArray(parsed) ? parsed : parsed.items;
+          if (!Array.isArray(imported)) return showToast('Ungültiges JSON-Format');
+          items = imported;
+          saveData();
+          closeHouseholdModal();
+          showToast('Import erfolgreich');
         } catch {
           showToast('JSON konnte nicht gelesen werden');
         }
@@ -768,12 +832,13 @@
       reader.readAsText(file);
     };
 
-    initFirebase();
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
-        console.error('SW-Fehler:', err);
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(() => {});
       });
     }
+
+    initFirebase();
   </script>
 </body>
 </html>
