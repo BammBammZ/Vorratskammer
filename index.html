@@ -5,8 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Vorratskammer</title>
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#059669" />
+  <meta id="themeColorMeta" name="theme-color" content="#059669" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     body { -webkit-tap-highlight-color: transparent; }
@@ -27,39 +30,56 @@
     .mhd-soon    { background: #fefce8; color: #a16207; border-color: #fef08a; }
     .mhd-ok      { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
     .mhd-none    { background: #f1f5f9; color: #475569; border-color: #e2e8f0; }
+
+    .dark .mhd-expired { background: rgba(220, 38, 38, 0.2); color: #fca5a5; border-color: rgba(248, 113, 113, 0.35); }
+    .dark .mhd-urgent  { background: rgba(234, 88, 12, 0.22); color: #fdba74; border-color: rgba(251, 146, 60, 0.35); }
+    .dark .mhd-soon    { background: rgba(202, 138, 4, 0.22); color: #fde047; border-color: rgba(250, 204, 21, 0.35); }
+    .dark .mhd-ok      { background: rgba(5, 150, 105, 0.22); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.35); }
+    .dark .mhd-none    { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border-color: rgba(148, 163, 184, 0.28); }
+
     .card-mhd-expired { border-left: 4px solid #dc2626 !important; }
     .card-mhd-urgent  { border-left: 4px solid #ea580c !important; }
     .card-mhd-soon    { border-left: 4px solid #eab308 !important; }
   </style>
+  <script>
+    (function () {
+      const saved = localStorage.getItem('vk_theme') || 'auto';
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = saved === 'dark' || (saved === 'auto' && prefersDark);
+      document.documentElement.classList.toggle('dark', isDark);
+      const meta = document.getElementById('themeColorMeta');
+      if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#059669');
+    })();
+  </script>
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen pb-24 font-sans">
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen pb-24 font-sans transition-colors">
 
   <!-- Header -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 py-3 shadow-sm">
+  <header class="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-4 py-3 shadow-sm">
     <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
       <button type="button" onclick="goHome()" class="flex items-center gap-2 text-left active:opacity-70">
         <span class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">⌂</span>
         <div>
-          <h1 class="text-base font-bold leading-tight text-slate-900">Vorratskammer</h1>
+          <h1 class="text-base font-bold leading-tight text-slate-900 dark:text-white">Vorratskammer</h1>
           <div class="flex items-center gap-1.5 text-[11px] font-medium">
             <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-            <span id="syncStatus" class="text-slate-500">Verbinde…</span>
+            <span id="syncStatus" class="text-slate-500 dark:text-slate-400">Verbinde…</span>
           </div>
         </div>
       </button>
 
-      <button type="button" onclick="openHouseholdModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+      <button type="button" onclick="openHouseholdModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold transition max-w-[180px]">
         <span>👨‍👩‍👧</span>
-        <span id="householdBadge">Haushalt</span>
+        <span id="householdBadge" class="truncate">Haushalt</span>
       </button>
     </div>
 
     <!-- Lagerort-Filter -->
     <div class="max-w-xl mx-auto mt-3 flex gap-2 overflow-x-auto no-scrollbar pb-0.5">
       <button type="button" data-filter="Alle" onclick="setFilter('Alle')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-emerald-600 text-white">Alle</button>
-      <button type="button" data-filter="Vorratskammer" onclick="setFilter('Vorratskammer')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Vorratskammer</button>
-      <button type="button" data-filter="Keller" onclick="setFilter('Keller')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Keller</button>
-      <button type="button" data-filter="Kühlschrank" onclick="setFilter('Kühlschrank')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 text-slate-700">Kühlschrank</button>
+      <button type="button" data-filter="Vorratskammer" onclick="setFilter('Vorratskammer')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Vorratskammer</button>
+      <button type="button" data-filter="Keller" onclick="setFilter('Keller')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Keller</button>
+      <button type="button" data-filter="Kühlschrank" onclick="setFilter('Kühlschrank')" class="filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Kühlschrank</button>
     </div>
   </header>
 
@@ -68,15 +88,15 @@
     <!-- Suche -->
     <div class="relative mb-3">
       <input id="searchInput" type="search" oninput="renderList()" placeholder="Artikel oder Barcode suchen…"
-        class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
       <span class="absolute left-3.5 top-2.5 text-slate-400">🔍</span>
     </div>
 
     <!-- MHD-Filter -->
     <div id="mhdFilterBar" class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
-      <button type="button" data-mhd-filter="all" onclick="setMhdFilter('all')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-900 text-white">Alle (0)</button>
-      <button type="button" data-mhd-filter="due" onclick="setMhdFilter('due')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-amber-100 text-amber-800">Bald fällig (0)</button>
-      <button type="button" data-mhd-filter="expired" onclick="setMhdFilter('expired')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-red-100 text-red-700">Abgelaufen (0)</button>
+      <button type="button" data-mhd-filter="all" onclick="setMhdFilter('all')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-slate-900 dark:bg-emerald-600 text-white">Alle (0)</button>
+      <button type="button" data-mhd-filter="due" onclick="setMhdFilter('due')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">Bald fällig (0)</button>
+      <button type="button" data-mhd-filter="expired" onclick="setMhdFilter('expired')" class="mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300">Abgelaufen (0)</button>
     </div>
 
     <!-- Liste -->
@@ -85,15 +105,15 @@
     <!-- Leerer Zustand -->
     <div id="emptyState" class="hidden text-center py-12 px-4">
       <div class="text-4xl mb-2">🥫</div>
-      <p class="text-slate-600 font-medium text-sm">Noch keine Artikel in dieser Ansicht.</p>
-      <p class="text-slate-400 text-xs mt-1">Nutze den Scanner unten oder lege manuell einen Artikel an.</p>
+      <p class="text-slate-600 dark:text-slate-300 font-medium text-sm">Noch keine Artikel in dieser Ansicht.</p>
+      <p class="text-slate-400 dark:text-slate-500 text-xs mt-1">Nutze den Scanner unten oder lege manuell einen Artikel an.</p>
     </div>
   </main>
 
   <!-- Untere Aktionsleiste -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-2.5">
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-slate-800 px-4 py-2.5">
     <div class="max-w-xl mx-auto grid grid-cols-3 gap-2">
-      <button type="button" onclick="goHome()" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-600 hover:bg-slate-100 text-xs font-semibold">
+      <button type="button" onclick="goHome()" class="flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold">
         <span class="text-base leading-none mb-0.5">🏠</span>
         Home
       </button>
@@ -101,7 +121,7 @@
         <span class="text-base leading-none mb-0.5">📷</span>
         Scannen
       </button>
-      <button type="button" onclick="openAddItemModal()" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-slate-900 text-white hover:bg-slate-800 text-xs font-semibold shadow-sm">
+      <button type="button" onclick="openAddItemModal()" class="flex flex-col items-center justify-center py-1.5 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-white text-xs font-semibold shadow-sm">
         <span class="text-base leading-none mb-0.5">＋</span>
         Artikel
       </button>
@@ -109,38 +129,38 @@
   </nav>
 
   <!-- MODAL: Haupt-Barcode-Scanner -->
-  <div id="scannerModal" class="hidden fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-xl">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+  <div id="scannerModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md overflow-hidden shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
         <h2 class="font-bold text-sm">Barcode scannen</h2>
-        <button type="button" onclick="closeMainScanner()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeMainScanner()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">&times;</button>
       </div>
       <div class="p-4">
         <div class="flex gap-2 mb-3">
           <button type="button" id="scanModeIn" onclick="setScanMode('in')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white">+1 Einlagern</button>
-          <button type="button" id="scanModeOut" onclick="setScanMode('out')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-700">−1 Entnehmen (FIFO)</button>
+          <button type="button" id="scanModeOut" onclick="setScanMode('out')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">−1 Entnehmen (FIFO)</button>
         </div>
         <div id="mainReader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[220px]"></div>
-        <p id="scannerHint" class="text-xs text-slate-500 text-center mt-2">Kamera auf den Barcode halten…</p>
+        <p id="scannerHint" class="text-xs text-slate-500 dark:text-slate-400 text-center mt-2">Kamera auf den Barcode halten…</p>
       </div>
     </div>
   </div>
 
   <!-- MODAL: Artikel manuell anlegen / Mini-Scanner -->
-  <div id="addItemModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
-      <div class="sticky top-0 bg-white flex items-center justify-between px-4 py-3 border-b border-slate-100 z-10">
+  <div id="addItemModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="sticky top-0 bg-white dark:bg-slate-900 flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800 z-10">
         <h2 class="font-bold text-sm">Neuer Artikel</h2>
-        <button type="button" onclick="closeAddItemModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeAddItemModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">&times;</button>
       </div>
       <form onsubmit="saveNewItem(event)" class="p-4 space-y-3">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Barcode (optional)</label>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Barcode (optional)</label>
           <div class="flex gap-2">
             <input id="newBarcode" type="text" inputmode="numeric" placeholder="z. B. 4008400404127"
-              class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-            <button type="button" onclick="fetchOpenFoodFacts(document.getElementById('newBarcode').value)" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold">Suchen</button>
-            <button type="button" onclick="toggleMiniScanner()" class="px-3 py-2 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-xs font-semibold">📷</button>
+              class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            <button type="button" onclick="fetchOpenFoodFacts(document.getElementById('newBarcode').value)" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold">Suchen</button>
+            <button type="button" onclick="toggleMiniScanner()" class="px-3 py-2 rounded-xl bg-emerald-100 dark:bg-emerald-950 hover:bg-emerald-200 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 text-xs font-semibold">📷</button>
           </div>
           <div id="miniReaderWrap" class="hidden mt-2">
             <div id="miniReader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[160px]"></div>
@@ -148,39 +168,39 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Artikelname *</label>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Artikelname *</label>
           <input id="newName" type="text" required placeholder="z. B. Hafermilch"
-            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Lagerort</label>
-            <select id="newLocation" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Lagerort</label>
+            <select id="newLocation" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
               <option value="Vorratskammer">Vorratskammer</option>
               <option value="Keller">Keller</option>
               <option value="Kühlschrank">Kühlschrank</option>
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Menge</label>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Menge</label>
             <input id="newQty" type="number" min="1" value="1" required
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">MHD (TT.MM.JJJJ, manuell)</label>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">MHD (TT.MM.JJJJ, manuell)</label>
           <input id="newMhd" type="text" inputmode="numeric" maxlength="10" placeholder="24.12.2026"
             oninput="formatMhdInput(this)"
-            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+            class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Foto (optional)</label>
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Foto (optional)</label>
           <input id="newImageFile" type="file" accept="image/*" onchange="handleImageUpload(event)"
-            class="w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-700 file:font-semibold" />
-          <img id="newImagePreview" class="hidden mt-2 h-24 rounded-xl object-cover border border-slate-200" alt="Vorschau" />
+            class="w-full text-xs text-slate-500 dark:text-slate-400 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 file:font-semibold" />
+          <img id="newImagePreview" class="hidden mt-2 h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700" alt="Vorschau" />
         </div>
 
         <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm">Speichern</button>
@@ -189,58 +209,79 @@
   </div>
 
   <!-- MODAL: Chargen-Verwaltung -->
-  <div id="batchModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl">
-      <div class="sticky top-0 bg-white flex items-center justify-between px-4 py-3 border-b border-slate-100">
+  <div id="batchModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="sticky top-0 bg-white dark:bg-slate-900 flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
         <div class="min-w-0">
           <h2 id="batchTitle" class="font-bold text-sm truncate">Artikel</h2>
-          <p id="batchMeta" class="text-[11px] text-slate-500"></p>
+          <p id="batchMeta" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
         </div>
-        <button type="button" onclick="closeBatchModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeBatchModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">&times;</button>
       </div>
       <div class="p-4 space-y-4">
         <div id="batchList" class="space-y-2"></div>
 
-        <form onsubmit="addBatchToItem(event)" class="pt-3 border-t border-slate-100 space-y-2">
-          <p class="text-xs font-bold text-slate-700">Neue Charge hinzufügen</p>
+        <form onsubmit="addBatchToItem(event)" class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+          <p class="text-xs font-bold text-slate-700 dark:text-slate-200">Neue Charge hinzufügen</p>
           <div class="grid grid-cols-2 gap-2">
             <input id="batchMhdInput" type="text" inputmode="numeric" maxlength="10" placeholder="TT.MM.JJJJ"
               oninput="formatMhdInput(this)"
-              class="px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              class="px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
             <input id="batchQtyInput" type="number" min="1" value="1" required
-              class="px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              class="px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
           </div>
           <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ Charge einlagern</button>
         </form>
 
-        <button type="button" onclick="deleteCurrentItem()" class="w-full py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold">Artikel komplett löschen</button>
+        <button type="button" onclick="deleteCurrentItem()" class="w-full py-2 rounded-xl bg-red-50 dark:bg-red-950/60 hover:bg-red-100 dark:hover:bg-red-950 text-red-600 dark:text-red-300 text-xs font-bold">Artikel komplett löschen</button>
       </div>
     </div>
   </div>
 
   <!-- MODAL: Haushalt & Teilen -->
-  <div id="householdModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
-      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-100">
+  <div id="householdModal" class="hidden fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-md max-h-[90vh] overflow-y-auto shadow-xl border border-slate-200 dark:border-slate-800">
+      <div class="sticky top-0 bg-white dark:bg-slate-900 flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800 z-10">
         <h2 class="font-bold text-sm">Familie & Synchronisation</h2>
-        <button type="button" onclick="closeHouseholdModal()" class="text-slate-400 hover:text-slate-700 text-xl leading-none">&times;</button>
+        <button type="button" onclick="closeHouseholdModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-xl leading-none">&times;</button>
       </div>
       <div class="p-4 space-y-4">
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Haushalts-Code</label>
+        <div class="space-y-2">
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Haushalts-Code & Name</label>
           <div class="flex gap-2">
             <input id="householdInput" type="text" placeholder="z. B. HAUSHALT-4829"
-              class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-sm uppercase font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+              class="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm uppercase font-mono focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
             <button type="button" onclick="switchHousehold()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Wechseln</button>
           </div>
-          <p class="text-[11px] text-slate-500 mt-1">Alle Geräte mit demselben Code sehen und bearbeiten dieselbe Liste in Echtzeit.</p>
+          <input id="householdNameInput" type="text" placeholder="Optionaler Name, z. B. Zuhause, Gartenhaus…"
+            class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">Alle Geräte mit demselben Code sehen und bearbeiten dieselbe Liste in Echtzeit.</p>
         </div>
 
-        <button type="button" onclick="copyInviteLink()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">🔗 Einladungs-Link kopieren</button>
+        <!-- Gespeicherte Haushalte -->
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300">Gespeicherte Haushalte</label>
+            <button type="button" onclick="saveCurrentHouseholdToList()" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline">+ Speichern / Namen übernehmen</button>
+          </div>
+          <div id="savedHouseholdsList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+        </div>
 
-        <div class="pt-3 border-t border-slate-100 grid grid-cols-2 gap-2">
-          <button type="button" onclick="exportJson()" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">JSON Export</button>
-          <label class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold text-center cursor-pointer">
+        <!-- Design / Dark Mode -->
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">Darstellung</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-theme="auto" onclick="setThemeMode('auto')" class="theme-btn py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Auto</button>
+            <button type="button" data-theme="light" onclick="setThemeMode('light')" class="theme-btn py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Hell</button>
+            <button type="button" data-theme="dark" onclick="setThemeMode('dark')" class="theme-btn py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">Dunkel</button>
+          </div>
+        </div>
+
+        <button type="button" onclick="copyInviteLink()" class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-bold">🔗 Einladungs-Link kopieren</button>
+
+        <div class="pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2">
+          <button type="button" onclick="exportJson()" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold">JSON Export</button>
+          <label class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold text-center cursor-pointer">
             JSON Import
             <input type="file" accept="application/json" onchange="importJson(event)" class="hidden" />
           </label>
@@ -250,7 +291,7 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-semibold shadow-lg"></div>
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2 rounded-full text-xs font-semibold shadow-lg"></div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -268,6 +309,8 @@
       measurementId: "G-EHWBC6KK4Q"
     };
 
+    const SAVED_HOUSEHOLDS_KEY = 'vk_saved_households';
+
     let db = null;
     let auth = null;
     let isAuthenticated = false;
@@ -280,6 +323,34 @@
     let scanMode = 'in';
     let mainScanner = null;
     let miniScanner = null;
+
+    function applyTheme(mode) {
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const isDark = mode === 'dark' || (mode === 'auto' && prefersDark);
+      document.documentElement.classList.toggle('dark', isDark);
+      const meta = document.getElementById('themeColorMeta');
+      if (meta) meta.setAttribute('content', isDark ? '#0f172a' : '#059669');
+
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        const active = btn.dataset.theme === mode;
+        btn.className = `theme-btn py-2 rounded-xl text-xs font-semibold transition ${
+          active
+            ? 'bg-emerald-600 text-white'
+            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
+        }`;
+      });
+    }
+
+    window.setThemeMode = function (mode) {
+      localStorage.setItem('vk_theme', mode);
+      applyTheme(mode);
+    };
+
+    window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+      if ((localStorage.getItem('vk_theme') || 'auto') === 'auto') {
+        applyTheme('auto');
+      }
+    });
 
     function generateHouseholdCode() {
       const num = Math.floor(1000 + Math.random() * 9000);
@@ -295,11 +366,74 @@
       return null;
     }
 
+    function getSavedHouseholds() {
+      try {
+        const raw = localStorage.getItem(SAVED_HOUSEHOLDS_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(list)) return [];
+        return list.map(entry => {
+          if (typeof entry === 'string') return { code: entry.trim().toUpperCase(), name: '' };
+          return {
+            code: String(entry?.code || '').trim().toUpperCase(),
+            name: String(entry?.name || '').trim()
+          };
+        }).filter(e => e.code);
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHouseholdsList(list) {
+      const map = new Map();
+      (list || []).forEach(entry => {
+        const code = String(entry?.code || '').trim().toUpperCase();
+        if (!code) return;
+        const name = String(entry?.name || '').trim();
+        const prev = map.get(code);
+        map.set(code, { code, name: name || prev?.name || '' });
+      });
+      const normalized = Array.from(map.values());
+      localStorage.setItem(SAVED_HOUSEHOLDS_KEY, JSON.stringify(normalized));
+      return normalized;
+    }
+
+    function upsertHousehold(code, name) {
+      const cleanCode = String(code || '').trim().toUpperCase();
+      if (!cleanCode) return;
+      const list = getSavedHouseholds();
+      const existing = list.find(h => h.code === cleanCode);
+      const nextName = name !== undefined ? String(name || '').trim() : (existing?.name || '');
+      const updated = [
+        { code: cleanCode, name: nextName },
+        ...list.filter(h => h.code !== cleanCode)
+      ];
+      saveHouseholdsList(updated);
+    }
+
+    function getHouseholdDisplayName(code) {
+      const entry = getSavedHouseholds().find(h => h.code === code);
+      return entry?.name || code;
+    }
+
     let householdId = getHouseholdFromUrl() || localStorage.getItem('vk_household') || generateHouseholdCode();
     localStorage.setItem('vk_household', householdId);
+    upsertHousehold(householdId);
 
     function localKey() {
       return `vk_items_${householdId}`;
+    }
+
+    function syncHouseholdHeaderAndInputs() {
+      const displayName = getHouseholdDisplayName(householdId);
+      const badge = document.getElementById('householdBadge');
+      if (badge) {
+        badge.textContent = displayName;
+        badge.title = householdId;
+      }
+      const codeInput = document.getElementById('householdInput');
+      if (codeInput) codeInput.value = householdId;
+      const nameInput = document.getElementById('householdNameInput');
+      if (nameInput) nameInput.value = getSavedHouseholds().find(h => h.code === householdId)?.name || '';
     }
 
     function setSyncStatus(text, colorClass) {
@@ -309,13 +443,13 @@
     }
 
     function initFirebase() {
+      applyTheme(localStorage.getItem('vk_theme') || 'auto');
       try {
         const app = initializeApp(FIREBASE_CONFIG);
         auth = getAuth(app);
         db = getFirestore(app);
 
-        document.getElementById('householdBadge').textContent = householdId;
-        document.getElementById('householdInput').value = householdId;
+        syncHouseholdHeaderAndInputs();
         loadLocal();
         setSyncStatus('Melde an…', 'bg-amber-400');
 
@@ -339,8 +473,7 @@
     }
 
     function subscribeHousehold() {
-      document.getElementById('householdBadge').textContent = householdId;
-      document.getElementById('householdInput').value = householdId;
+      syncHouseholdHeaderAndInputs();
       loadLocal();
 
       if (!db || !isAuthenticated) return;
@@ -408,9 +541,7 @@
 
     function getMhdStatus(mhdStr) {
       const exp = parseGermanDate(mhdStr);
-      if (!exp) {
-        return { level: 'none', label: 'Kein MHD', days: 999999, cardClass: '' };
-      }
+      if (!exp) return { level: 'none', label: 'Kein MHD', days: 999999, cardClass: '' };
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       exp.setHours(0, 0, 0, 0);
@@ -475,18 +606,17 @@
         const active = mode === currentMhdFilter;
         if (mode === 'all') {
           btn.textContent = `Alle (${baseItems.length})`;
-          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`;
+          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-slate-900 dark:bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`;
         } else if (mode === 'due') {
           btn.textContent = `Bald fällig (${dueCount})`;
-          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-amber-600 text-white' : 'bg-amber-100 text-amber-800'}`;
+          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-amber-600 text-white' : 'bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300'}`;
         } else if (mode === 'expired') {
           btn.textContent = `Abgelaufen (${expiredCount})`;
-          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-red-600 text-white' : 'bg-red-100 text-red-700'}`;
+          btn.className = `mhd-filter-btn px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-red-600 text-white' : 'bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-300'}`;
         }
       });
     }
 
-    // Rendering
     window.renderList = function () {
       const list = document.getElementById('itemList');
       const empty = document.getElementById('emptyState');
@@ -521,26 +651,26 @@
         const nextMhd = getNextMhd(item);
         const mhd = getMhdStatus(nextMhd);
         const imgHtml = item.image
-          ? `<img src="${item.image}" alt="" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-100" />`
-          : `<div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg shrink-0">📦</div>`;
+          ? `<img src="${item.image}" alt="" class="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-100 dark:border-slate-700" />`
+          : `<div class="w-12 h-12 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center text-lg shrink-0">📦</div>`;
 
         return `
-          <div onclick="openBatchModal('${item.id}')" class="bg-white rounded-2xl p-3 border border-slate-200 ${mhd.cardClass} shadow-sm flex items-center gap-3 active:scale-[0.99] transition cursor-pointer">
+          <div onclick="openBatchModal('${item.id}')" class="bg-white dark:bg-slate-900 rounded-2xl p-3 border border-slate-200 dark:border-slate-800 ${mhd.cardClass} shadow-sm flex items-center gap-3 active:scale-[0.99] transition cursor-pointer">
             ${imgHtml}
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5 min-w-0">
-                <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(item.name)}</div>
+                <div class="font-bold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</div>
                 <span class="mhd-badge mhd-${mhd.level}">${escapeHtml(mhd.label)}</span>
               </div>
-              <div class="text-[11px] text-slate-500 flex flex-wrap gap-x-2 mt-0.5">
+              <div class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-2 mt-0.5">
                 <span>${escapeHtml(item.location)}</span>
                 <span>• MHD: <strong>${escapeHtml(nextMhd || 'Kein MHD')}</strong></span>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
-              <button type="button" onclick="quickAdjust('${item.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-base leading-none">−</button>
+              <button type="button" onclick="quickAdjust('${item.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-base leading-none">−</button>
               <span class="w-7 text-center font-bold text-sm">${qty}</span>
-              <button type="button" onclick="quickAdjust('${item.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-bold text-base leading-none">+</button>
+              <button type="button" onclick="quickAdjust('${item.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950 hover:bg-emerald-200 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold text-base leading-none">+</button>
             </div>
           </div>
         `;
@@ -551,12 +681,11 @@
       return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
-    // Filter & Home
     window.setFilter = function (f) {
       currentFilter = f;
       document.querySelectorAll('.filter-btn').forEach(btn => {
         const active = btn.dataset.filter === f;
-        btn.className = `filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}`;
+        btn.className = `filter-btn px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${active ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`;
       });
       renderList();
     };
@@ -573,7 +702,6 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
-    // Schnell +1 / -1 (FIFO)
     window.quickAdjust = function (id, delta) {
       const item = items.find(i => i.id === id);
       if (!item) return;
@@ -595,7 +723,6 @@
       saveData();
     };
 
-    // Artikel anlegen
     window.openAddItemModal = function (prefillBarcode = '') {
       pendingImageDataUrl = '';
       document.getElementById('newBarcode').value = prefillBarcode;
@@ -676,7 +803,6 @@
       showToast(`${name} gespeichert`);
     };
 
-    // Chargen-Modal
     window.openBatchModal = function (id) {
       currentItemId = id;
       renderBatchModal();
@@ -702,15 +828,15 @@
       list.innerHTML = item.batches.map(b => {
         const st = getMhdStatus(b.mhd);
         return `
-          <div class="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+          <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2 border border-slate-100 dark:border-slate-700">
             <div>
               <div class="flex items-center gap-1.5">
                 <span class="text-xs font-bold">${b.mhd ? escapeHtml(b.mhd) : 'Ohne MHD'}</span>
                 <span class="mhd-badge mhd-${st.level}">${escapeHtml(st.label)}</span>
               </div>
-              <div class="text-[11px] text-slate-500">Menge: ${b.qty}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Menge: ${b.qty}</div>
             </div>
-            <button type="button" onclick="deleteBatch('${b.id}')" class="text-xs text-red-600 font-semibold px-2 py-1 rounded-lg hover:bg-red-50">Entfernen</button>
+            <button type="button" onclick="deleteBatch('${b.id}')" class="text-xs text-red-600 dark:text-red-300 font-semibold px-2 py-1 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/60">Entfernen</button>
           </div>
         `;
       }).join('');
@@ -749,11 +875,10 @@
       showToast('Artikel gelöscht');
     };
 
-    // Scanner
     window.setScanMode = function (mode) {
       scanMode = mode;
-      document.getElementById('scanModeIn').className = `flex-1 py-2 rounded-xl text-xs font-bold ${mode === 'in' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700'}`;
-      document.getElementById('scanModeOut').className = `flex-1 py-2 rounded-xl text-xs font-bold ${mode === 'out' ? 'bg-red-600 text-white' : 'bg-slate-100 text-slate-700'}`;
+      document.getElementById('scanModeIn').className = `flex-1 py-2 rounded-xl text-xs font-bold ${mode === 'in' ? 'bg-emerald-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`;
+      document.getElementById('scanModeOut').className = `flex-1 py-2 rounded-xl text-xs font-bold ${mode === 'out' ? 'bg-red-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'}`;
     };
 
     window.openMainScanner = function () {
@@ -816,9 +941,83 @@
       document.getElementById('miniReaderWrap').classList.add('hidden');
     }
 
-    // Haushalt & Backup
+    // Haushalte verwalten
+    function renderSavedHouseholds() {
+      const wrap = document.getElementById('savedHouseholdsList');
+      if (!wrap) return;
+
+      upsertHousehold(householdId);
+      const list = getSavedHouseholds();
+
+      wrap.innerHTML = list.map(entry => {
+        const isActive = entry.code === householdId;
+        const safeCode = escapeHtml(entry.code);
+        const safeName = escapeHtml(entry.name || '');
+        const attrCode = entry.code.replace(/'/g, "\\'");
+
+        return `
+          <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${
+            isActive
+              ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800'
+              : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700'
+          }">
+            <button type="button" onclick="selectSavedHousehold('${attrCode}')" class="flex-1 text-left min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold truncate ${
+                  isActive ? 'text-emerald-800 dark:text-emerald-300' : 'text-slate-800 dark:text-slate-100'
+                }">${safeName || safeCode}</span>
+                ${isActive ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">Aktiv</span>' : ''}
+              </div>
+              <div class="font-mono text-[10px] text-slate-500 dark:text-slate-400 truncate">${safeCode}</div>
+            </button>
+            <button type="button" onclick="renameSavedHousehold('${attrCode}')" title="Namen ändern" class="text-slate-500 hover:text-emerald-600 dark:hover:text-emerald-400 text-xs font-bold px-1.5 py-1 rounded-lg">✎</button>
+            ${!isActive ? `<button type="button" onclick="removeSavedHousehold('${attrCode}')" title="Entfernen" class="text-slate-400 hover:text-red-500 text-sm font-bold px-1.5 leading-none">&times;</button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.saveCurrentHouseholdToList = function () {
+      const code = (document.getElementById('householdInput')?.value || householdId || '').trim().toUpperCase();
+      const name = (document.getElementById('householdNameInput')?.value || '').trim();
+      if (!code) return showToast('Bitte Code eingeben');
+      upsertHousehold(code, name);
+      if (code === householdId) syncHouseholdHeaderAndInputs();
+      renderSavedHouseholds();
+      showToast(name ? `${name} gespeichert` : `${code} gespeichert`);
+    };
+
+    window.selectSavedHousehold = function (code) {
+      const clean = String(code || '').trim().toUpperCase();
+      if (!clean) return;
+      document.getElementById('householdInput').value = clean;
+      window.switchHousehold();
+    };
+
+    window.renameSavedHousehold = function (code) {
+      const clean = String(code || '').trim().toUpperCase();
+      const currentName = getSavedHouseholds().find(h => h.code === clean)?.name || '';
+      const nextName = prompt(`Name für ${clean} (leer lassen für Code):`, currentName);
+      if (nextName === null) return;
+      upsertHousehold(clean, nextName.trim());
+      if (clean === householdId) syncHouseholdHeaderAndInputs();
+      renderSavedHouseholds();
+      showToast('Haushaltsname aktualisiert');
+    };
+
+    window.removeSavedHousehold = function (code) {
+      const clean = String(code || '').trim().toUpperCase();
+      if (clean === householdId) return;
+      const remaining = getSavedHouseholds().filter(h => h.code !== clean);
+      saveHouseholdsList(remaining);
+      renderSavedHouseholds();
+      showToast(`${clean} entfernt`);
+    };
+
     window.openHouseholdModal = function () {
-      document.getElementById('householdInput').value = householdId;
+      syncHouseholdHeaderAndInputs();
+      renderSavedHouseholds();
+      applyTheme(localStorage.getItem('vk_theme') || 'auto');
       document.getElementById('householdModal').classList.remove('hidden');
     };
 
@@ -828,12 +1027,15 @@
 
     window.switchHousehold = function () {
       const next = (document.getElementById('householdInput').value || '').trim().toUpperCase();
+      const nameInput = document.getElementById('householdNameInput')?.value;
       if (!next) return showToast('Bitte Code eingeben');
       householdId = next;
       localStorage.setItem('vk_household', householdId);
+      upsertHousehold(householdId, nameInput);
       subscribeHousehold();
+      renderSavedHouseholds();
       closeHouseholdModal();
-      showToast(`Haushalt: ${householdId}`);
+      showToast(`Haushalt: ${getHouseholdDisplayName(householdId)}`);
     };
 
     window.copyInviteLink = function () {
@@ -845,7 +1047,7 @@
     };
 
     window.exportJson = function () {
-      const blob = new Blob([JSON.stringify({ householdId, exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
+      const blob = new Blob([JSON.stringify({ householdId, householdName: getHouseholdDisplayName(householdId), exportedAt: new Date().toISOString(), items }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `vorratskammer-${householdId.toLowerCase()}.json`;
