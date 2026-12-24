@@ -107,8 +107,9 @@
       </select>
     </div>
 
-    <!-- Warn-Banner -->
-    <div id="alertBanner" class="hidden mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold"></div>
+    <!-- Antippbarer Warn-Banner -->
+    <button id="alertBanner" type="button" onclick="handleAlertBannerClick()"
+      class="hidden w-full text-left mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold active:scale-[0.99] transition"></button>
 
     <!-- MHD-Filter -->
     <div id="mhdFilterBar" class="flex gap-2 overflow-x-auto no-scrollbar mb-3 pb-0.5">
@@ -191,10 +192,10 @@
             class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-3 gap-2">
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Lagerort</label>
-            <select id="newLocation" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+            <select id="newLocation" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
               <option value="Vorratskammer">Vorratskammer</option>
               <option value="Keller">Keller</option>
               <option value="Kühlschrank">Kühlschrank</option>
@@ -202,15 +203,48 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Menge</label>
-            <input id="newQty" type="number" min="1" value="1" required
+            <input id="newQty" type="number" min="0.1" step="any" value="1" required
+              class="w-full px-2.5 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Einheit</label>
+            <select id="newUnit" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="Stk.">Stk.</option>
+              <option value="L">L</option>
+              <option value="ml">ml</option>
+              <option value="kg">kg</option>
+              <option value="g">g</option>
+              <option value="Pkg.">Pkg.</option>
+              <option value="Dose">Dose</option>
+              <option value="Glas">Glas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">MHD (TT.MM.JJJJ)</label>
+            <input id="newMhd" type="text" inputmode="numeric" maxlength="10" placeholder="24.12.2026"
+              oninput="formatMhdInput(this)"
               class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">MHD-Warnung vorher</label>
+            <select id="newMhdWarnDays" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950 focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+              <option value="">Standard (Einstellungen)</option>
+              <option value="1">1 Tag</option>
+              <option value="3">3 Tage</option>
+              <option value="5">5 Tage</option>
+              <option value="7">7 Tage</option>
+              <option value="14">14 Tage</option>
+              <option value="30">30 Tage</option>
+            </select>
           </div>
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">MHD (TT.MM.JJJJ, manuell)</label>
-          <input id="newMhd" type="text" inputmode="numeric" maxlength="10" placeholder="24.12.2026"
-            oninput="formatMhdInput(this)"
+          <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Knapp-Warnung ab Menge (optional)</label>
+          <input id="newLowStockThreshold" type="number" min="0.1" step="any" placeholder="Leer = Standard aus Einstellungen"
             class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
         </div>
 
@@ -245,7 +279,7 @@
             <input id="batchMhdInput" type="text" inputmode="numeric" maxlength="10" placeholder="TT.MM.JJJJ"
               oninput="formatMhdInput(this)"
               class="px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-            <input id="batchQtyInput" type="number" min="1" value="1" required
+            <input id="batchQtyInput" type="number" min="0.1" step="any" value="1" required
               class="px-3 py-2 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
           </div>
           <button type="submit" class="w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">+ Charge einlagern</button>
@@ -304,13 +338,13 @@
 
           <div class="grid grid-cols-2 gap-2 pt-1">
             <div>
-              <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">MHD-Schwelle (Tage)</label>
+              <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Standard MHD-Schwelle (Tage)</label>
               <input id="settingMhdDays" type="number" min="1" max="60" onchange="updateSettingsFromUI()"
                 class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs" />
             </div>
             <div>
-              <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Knapp ab Menge ≤</label>
-              <input id="settingLowStockThreshold" type="number" min="1" max="50" onchange="updateSettingsFromUI()"
+              <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Standard Knapp ab ≤</label>
+              <input id="settingLowStockThreshold" type="number" min="0.1" step="any" onchange="updateSettingsFromUI()"
                 class="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs" />
             </div>
           </div>
@@ -382,6 +416,7 @@
     let currentMhdFilter = 'all';
     let currentSortMode = localStorage.getItem('vk_sort_mode') || 'mhd';
     let settings = loadSettings();
+    let lastAlertTarget = 'all';
     let currentItemId = null;
     let pendingImageDataUrl = '';
     let scanMode = 'in';
@@ -395,7 +430,7 @@
           ...DEFAULT_SETTINGS,
           ...raw,
           mhdDays: Math.max(1, Number(raw.mhdDays ?? DEFAULT_SETTINGS.mhdDays) || DEFAULT_SETTINGS.mhdDays),
-          lowStockThreshold: Math.max(1, Number(raw.lowStockThreshold ?? DEFAULT_SETTINGS.lowStockThreshold) || DEFAULT_SETTINGS.lowStockThreshold)
+          lowStockThreshold: Math.max(0.1, Number(raw.lowStockThreshold ?? DEFAULT_SETTINGS.lowStockThreshold) || DEFAULT_SETTINGS.lowStockThreshold)
         };
       } catch {
         return { ...DEFAULT_SETTINGS };
@@ -420,7 +455,7 @@
         mhdWarn: !!document.getElementById('settingMhdWarn')?.checked,
         lowStockWarn: !!document.getElementById('settingLowStockWarn')?.checked,
         mhdDays: Math.max(1, Number(document.getElementById('settingMhdDays')?.value) || 7),
-        lowStockThreshold: Math.max(1, Number(document.getElementById('settingLowStockThreshold')?.value) || 1),
+        lowStockThreshold: Math.max(0.1, Number(document.getElementById('settingLowStockThreshold')?.value) || 1),
         browserNotify: !!document.getElementById('settingBrowserNotify')?.checked
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
@@ -659,19 +694,32 @@
       return dt;
     }
 
-    function getMhdStatus(mhdStr) {
+    function getItemWarnDays(item) {
+      return item?.mhdWarnDays != null ? Number(item.mhdWarnDays) : settings.mhdDays;
+    }
+
+    function getItemLowThreshold(item) {
+      return item?.lowStockThreshold != null ? Number(item.lowStockThreshold) : settings.lowStockThreshold;
+    }
+
+    function getMhdStatus(mhdStr, warnDays = settings.mhdDays) {
       const exp = parseGermanDate(mhdStr);
       if (!exp) return { level: 'none', label: 'Kein MHD', days: 999999, cardClass: '' };
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       exp.setHours(0, 0, 0, 0);
       const days = Math.round((exp - today) / 86400000);
+      const urgentDays = Math.min(3, Math.max(1, Number(warnDays) || 7));
 
       if (days < 0) return { level: 'expired', label: `Abgelaufen (${Math.abs(days)}d)`, days, cardClass: 'card-mhd-expired' };
       if (days === 0) return { level: 'urgent', label: 'Heute fällig', days, cardClass: 'card-mhd-urgent' };
-      if (days <= 3) return { level: 'urgent', label: `In ${days}d`, days, cardClass: 'card-mhd-urgent' };
-      if (days <= settings.mhdDays) return { level: 'soon', label: `In ${days}d`, days, cardClass: 'card-mhd-soon' };
+      if (days <= urgentDays) return { level: 'urgent', label: `In ${days}d`, days, cardClass: 'card-mhd-urgent' };
+      if (days <= warnDays) return { level: 'soon', label: `In ${days}d`, days, cardClass: 'card-mhd-soon' };
       return { level: 'ok', label: `In ${days}d`, days, cardClass: '' };
+    }
+
+    function getItemMhdStatus(item) {
+      return getMhdStatus(getNextMhd(item), getItemWarnDays(item));
     }
 
     function sortBatches(batches) {
@@ -692,8 +740,8 @@
 
     function sortItemsByMhd(list) {
       return [...list].sort((a, b) => {
-        const sa = getMhdStatus(getNextMhd(a));
-        const sb = getMhdStatus(getNextMhd(b));
+        const sa = getItemMhdStatus(a);
+        const sb = getItemMhdStatus(b);
         if (sa.days !== sb.days) return sa.days - sb.days;
         return (a.name || '').localeCompare(b.name || '', 'de');
       });
@@ -703,8 +751,13 @@
       return (item.batches || []).reduce((s, b) => s + Number(b.qty || 0), 0);
     }
 
+    function formatQty(val) {
+      const n = Number(val || 0);
+      return Number.isInteger(n) ? String(n) : n.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    }
+
     function isLowStock(item) {
-      return totalQty(item) <= settings.lowStockThreshold;
+      return totalQty(item) <= getItemLowThreshold(item);
     }
 
     function sortItems(list) {
@@ -751,32 +804,57 @@
       let low = 0;
 
       baseItems.forEach(item => {
-        const st = getMhdStatus(getNextMhd(item));
+        const st = getItemMhdStatus(item);
+        const warnDays = getItemWarnDays(item);
         if (settings.mhdWarn) {
           if (st.days < 0) expired++;
-          else if (st.days <= settings.mhdDays) due++;
+          else if (st.days <= warnDays) due++;
         }
         if (settings.lowStockWarn && isLowStock(item)) low++;
       });
 
       const parts = [];
       if (expired > 0) parts.push(`⛔ ${expired} abgelaufen`);
-      if (due > 0) parts.push(`⏳ ${due} bald fällig (≤ ${settings.mhdDays}d)`);
-      if (low > 0) parts.push(`📉 ${low} knapp (≤ ${settings.lowStockThreshold})`);
+      if (due > 0) parts.push(`⏳ ${due} bald fällig`);
+      if (low > 0) parts.push(`📉 ${low} knapp`);
 
       if (!parts.length) {
-        banner.className = 'hidden mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold';
+        lastAlertTarget = 'all';
+        banner.className = 'hidden w-full text-left mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold';
         banner.textContent = '';
         return;
       }
+
+      if (expired > 0) lastAlertTarget = 'expired';
+      else if (due > 0) lastAlertTarget = 'due';
+      else if (low > 0) lastAlertTarget = 'low';
+      else lastAlertTarget = 'all';
 
       const tone = expired > 0
         ? 'bg-red-50 dark:bg-red-950/50 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
         : 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-900 text-amber-900 dark:text-amber-200';
 
-      banner.className = `mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold ${tone}`;
-      banner.textContent = `Hinweise: ${parts.join(' • ')}`;
+      const hint = lastAlertTarget === 'low' ? ' · Tippen zum Sortieren' : ' · Tippen zum Filtern';
+      banner.className = `w-full text-left mb-3 rounded-2xl px-3.5 py-2.5 border text-xs font-semibold active:scale-[0.99] transition ${tone}`;
+      banner.textContent = `Hinweise: ${parts.join(' • ')}${hint}`;
     }
+
+    window.handleAlertBannerClick = function () {
+      if (lastAlertTarget === 'expired') {
+        setMhdFilter('expired');
+        showToast('Zeige abgelaufene Artikel');
+      } else if (lastAlertTarget === 'due') {
+        setMhdFilter('due');
+        showToast('Zeige bald fällige Artikel');
+      } else if (lastAlertTarget === 'low') {
+        currentMhdFilter = 'all';
+        setSortMode('lowStock');
+        showToast('Sortiert nach Knappheit');
+      } else {
+        goHome();
+      }
+      document.getElementById('mhdFilterBar')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
 
     function maybeSendBrowserAlert(force = false) {
       if (!settings.browserNotify || !('Notification' in window) || Notification.permission !== 'granted') return;
@@ -788,10 +866,11 @@
       let due = 0;
       let low = 0;
       items.forEach(item => {
-        const st = getMhdStatus(getNextMhd(item));
+        const st = getItemMhdStatus(item);
+        const warnDays = getItemWarnDays(item);
         if (settings.mhdWarn) {
           if (st.days < 0) expired++;
-          else if (st.days <= settings.mhdDays) due++;
+          else if (st.days <= warnDays) due++;
         }
         if (settings.lowStockWarn && isLowStock(item)) low++;
       });
@@ -811,9 +890,10 @@
       let expiredCount = 0;
 
       baseItems.forEach(item => {
-        const st = getMhdStatus(getNextMhd(item));
+        const st = getItemMhdStatus(item);
+        const warnDays = getItemWarnDays(item);
         if (st.days < 0) expiredCount++;
-        else if (st.days <= settings.mhdDays) dueCount++;
+        else if (st.days <= warnDays) dueCount++;
       });
 
       document.querySelectorAll('#mhdFilterBar .mhd-filter-btn').forEach(btn => {
@@ -852,9 +932,10 @@
       updateMhdFilterUI(baseFiltered);
 
       const filtered = baseFiltered.filter(item => {
-        const st = getMhdStatus(getNextMhd(item));
+        const st = getItemMhdStatus(item);
+        const warnDays = getItemWarnDays(item);
         if (currentMhdFilter === 'expired') return st.days < 0;
-        if (currentMhdFilter === 'due') return st.days >= 0 && st.days <= settings.mhdDays;
+        if (currentMhdFilter === 'due') return st.days >= 0 && st.days <= warnDays;
         return true;
       });
 
@@ -869,8 +950,9 @@
 
       list.innerHTML = sortedItems.map(item => {
         const qty = totalQty(item);
+        const unit = item.unit || 'Stk.';
         const nextMhd = getNextMhd(item);
-        const mhd = getMhdStatus(nextMhd);
+        const mhd = getItemMhdStatus(item);
         const cardClass = settings.mhdWarn ? mhd.cardClass : '';
         const lowBadge = settings.lowStockWarn && isLowStock(item)
           ? '<span class="mhd-badge low-badge">Knapp</span>'
@@ -894,12 +976,13 @@
               <div class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-2 mt-0.5">
                 <span>${escapeHtml(item.location)}</span>
                 <span>• MHD: <strong>${escapeHtml(nextMhd || 'Kein MHD')}</strong></span>
+                <span>• Warnung: ${getItemWarnDays(item)}d</span>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
-              <button type="button" onclick="quickAdjust('${item.id}', -1)" class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-base leading-none">−</button>
-              <span class="w-7 text-center font-bold text-sm">${qty}</span>
-              <button type="button" onclick="quickAdjust('${item.id}', 1)" class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950 hover:bg-emerald-200 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold text-base leading-none">+</button>
+            <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+              <button type="button" onclick="quickAdjust('${item.id}', -1)" class="w-7 h-7 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-sm leading-none">−</button>
+              <span class="min-w-[44px] text-center font-bold text-xs px-1">${escapeHtml(formatQty(qty))} ${escapeHtml(unit)}</span>
+              <button type="button" onclick="quickAdjust('${item.id}', 1)" class="w-7 h-7 rounded-xl bg-emerald-100 dark:bg-emerald-950 hover:bg-emerald-200 dark:hover:bg-emerald-900 text-emerald-800 dark:text-emerald-300 font-bold text-sm leading-none">+</button>
             </div>
           </div>
         `;
@@ -935,6 +1018,7 @@
       const item = items.find(i => i.id === id);
       if (!item) return;
       item.batches = sortBatches(item.batches || []);
+      const unit = item.unit || 'Stk.';
 
       if (delta > 0) {
         if (item.batches.length) {
@@ -942,12 +1026,12 @@
         } else {
           item.batches.push({ id: crypto.randomUUID(), mhd: '', qty: 1 });
         }
-        showToast(`+1 ${item.name}`);
+        showToast(`+1 ${unit} ${item.name}`);
       } else {
         if (!item.batches.length) return;
         item.batches[0].qty = Number(item.batches[0].qty) - 1;
         if (item.batches[0].qty <= 0) item.batches.shift();
-        showToast(`−1 ${item.name} (FIFO)`);
+        showToast(`−1 ${unit} ${item.name} (FIFO)`);
       }
       saveData();
     };
@@ -957,7 +1041,10 @@
       document.getElementById('newBarcode').value = prefillBarcode;
       document.getElementById('newName').value = '';
       document.getElementById('newQty').value = '1';
+      document.getElementById('newUnit').value = 'Stk.';
       document.getElementById('newMhd').value = '';
+      document.getElementById('newMhdWarnDays').value = '';
+      document.getElementById('newLowStockThreshold').value = '';
       document.getElementById('newLocation').value = currentFilter === 'Alle' ? 'Vorratskammer' : currentFilter;
       document.getElementById('newImageFile').value = '';
       document.getElementById('newImagePreview').classList.add('hidden');
@@ -1014,16 +1101,24 @@
         showToast('Bitte gültiges MHD (TT.MM.JJJJ) eingeben');
         return;
       }
+      const warnDaysRaw = document.getElementById('newMhdWarnDays').value;
+      const lowRaw = document.getElementById('newLowStockThreshold').value;
+      const unit = document.getElementById('newUnit').value || 'Stk.';
+      const qty = Math.max(0.1, Number(document.getElementById('newQty').value) || 1);
+
       const item = {
         id: crypto.randomUUID(),
         name,
         barcode: document.getElementById('newBarcode').value.trim(),
         location: document.getElementById('newLocation').value,
+        unit,
+        mhdWarnDays: warnDaysRaw === '' ? null : Math.max(1, Number(warnDaysRaw) || settings.mhdDays),
+        lowStockThreshold: lowRaw === '' ? null : Math.max(0.1, Number(lowRaw) || settings.lowStockThreshold),
         image: pendingImageDataUrl || '',
         batches: [{
           id: crypto.randomUUID(),
           mhd,
-          qty: Math.max(1, Number(document.getElementById('newQty').value) || 1)
+          qty
         }]
       };
       items.push(item);
@@ -1045,8 +1140,10 @@
     function renderBatchModal() {
       const item = items.find(i => i.id === currentItemId);
       if (!item) return closeBatchModal();
+      const unit = item.unit || 'Stk.';
+      const lowThr = getItemLowThreshold(item);
       document.getElementById('batchTitle').textContent = item.name;
-      document.getElementById('batchMeta').textContent = `${item.location}${item.barcode ? ' • ' + item.barcode : ''}`;
+      document.getElementById('batchMeta').textContent = `${item.location} • Einheit: ${unit} • Warnung: ${getItemWarnDays(item)}d • Knapp ≤ ${formatQty(lowThr)} ${unit}`;
       item.batches = sortBatches(item.batches || []);
 
       const list = document.getElementById('batchList');
@@ -1055,7 +1152,7 @@
         return;
       }
       list.innerHTML = item.batches.map(b => {
-        const st = getMhdStatus(b.mhd);
+        const st = getMhdStatus(b.mhd, getItemWarnDays(item));
         const safeBatchId = String(b.id || '').replace(/'/g, "\\'");
         return `
           <div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2 border border-slate-100 dark:border-slate-700">
@@ -1064,7 +1161,7 @@
                 <span class="text-xs font-bold">${b.mhd ? escapeHtml(b.mhd) : 'Ohne MHD'}</span>
                 <span class="mhd-badge mhd-${st.level}">${escapeHtml(st.label)}</span>
               </div>
-              <div class="text-[11px] text-slate-500 dark:text-slate-400">Menge: ${b.qty}</div>
+              <div class="text-[11px] text-slate-500 dark:text-slate-400">Menge: ${escapeHtml(formatQty(b.qty))} ${escapeHtml(unit)}</div>
             </div>
             <div class="flex items-center gap-1 shrink-0">
               <button type="button" onclick="editBatch('${safeBatchId}')" class="text-xs text-emerald-700 dark:text-emerald-300 font-semibold px-2 py-1 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/60">Bearbeiten</button>
@@ -1084,7 +1181,7 @@
         showToast('Bitte gültiges MHD (TT.MM.JJJJ) eingeben');
         return;
       }
-      const qty = Math.max(1, Number(document.getElementById('batchQtyInput').value) || 1);
+      const qty = Math.max(0.1, Number(document.getElementById('batchQtyInput').value) || 1);
       item.batches.push({ id: crypto.randomUUID(), mhd, qty });
       document.getElementById('batchMhdInput').value = '';
       document.getElementById('batchQtyInput').value = '1';
@@ -1107,17 +1204,17 @@
         return;
       }
 
-      const nextQtyRaw = prompt('Neue Menge:', String(batch.qty ?? 1));
+      const nextQtyRaw = prompt(`Neue Menge (${item.unit || 'Stk.'}):`, String(batch.qty ?? 1));
       if (nextQtyRaw === null) return;
-      const nextQty = Number(nextQtyRaw);
+      const nextQty = Number(String(nextQtyRaw).replace(',', '.'));
 
-      if (!Number.isFinite(nextQty) || nextQty < 1) {
-        showToast('Bitte eine Menge ab 1 eingeben');
+      if (!Number.isFinite(nextQty) || nextQty <= 0) {
+        showToast('Bitte eine Menge größer 0 eingeben');
         return;
       }
 
       batch.mhd = nextMhd;
-      batch.qty = Math.floor(nextQty);
+      batch.qty = nextQty;
       item.batches = sortBatches(item.batches);
 
       saveData();
